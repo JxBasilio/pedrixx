@@ -30,7 +30,6 @@ h1{font:400 clamp(66px,12.5vw,168px)/.95 var(--marker);margin-left:-.04em;text-s
 .listen{background:#1a0403}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,72px);align-items:start}
 .lead{margin-top:14px;max-width:36em}
-iframe{display:block;width:100%;height:450px;border:0;border-radius:10px;margin-top:28px;background:#2b0605}
 .songs{list-style:none;padding:0;counter-reset:s}
 .songs li{counter-increment:s;display:grid;grid-template-columns:2em 1fr auto;padding:9px 0;border-bottom:1px solid #ffffff26}
 .songs li::before{content:counter(s);color:var(--hot)}

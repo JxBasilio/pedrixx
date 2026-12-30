@@ -36,8 +36,6 @@ function pistas(array $cs, string $img = ''): string {
     return $h ? "<ol class=\"songs\">$h</ol>" : '';
 }
 $pt = $top ? ($porDisco[$top['id']] ?? []) : [];
-$conAudio = (bool) array_filter($pt, fn($c) => $c['audio'] !== '');
-$embed = !$conAudio && $top && preg_match('~^https://music\.apple\.com/([\w/%.-]+)~', $top['apple'], $m) ? "https://embed.music.apple.com/$m[1]?theme=dark" : '';
 $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 ?><!doctype html>
 <html lang="es">
@@ -86,7 +84,7 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <?php if ($top): ?>
  <section class="band listen" id="escuchar"><div class="in duo">
   <div><h2><?= e($top['titulo']) ?></h2>
-   <?php if ($embed): ?><iframe title="Reproductor de <?= e($top['titulo']) ?> en Apple Music" loading="lazy" allow="autoplay *; encrypted-media *" src="<?= e($embed) ?>"></iframe><?php elseif ($top['portada']): ?><img class="tapa" src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" loading="lazy" alt=""><?php endif ?>
+   <?php if ($top['portada']): ?><img class="tapa" src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" loading="lazy" alt=""><?php endif ?>
    <?= plataformas($top) ?></div>
   <?= pistas($pt, $top['portada']) ?>
  </div></section>
