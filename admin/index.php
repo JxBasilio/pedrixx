@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new Aviso('El archivo pesa más de lo que permite el servidor (' . ini_get('post_max_size') . ').');
         if (!hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) throw new Aviso('La página caducó. Recárgala e inténtalo otra vez.');
         [$ok, $ir] = ejecutar((string) ($_POST['accion'] ?? ''));
-        if ($ok) $_SESSION['ok'] = $ok;
+        if ($ok && !isset($_POST['lote'])) $_SESSION['ok'] = $ok;
         if ($ajax) { header('Content-Type: application/json'); echo json_encode(['ir' => $ir]); exit; }
         header('Location: ./' . $ir, true, 303); exit;
     } catch (Aviso $x) {
@@ -44,7 +44,7 @@ function vista(string $f): string { return $f ? '<img class="vista" alt="Imagen 
 <meta name="robots" content="noindex"><title>Panel de Pedrixx</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Permanent+Marker&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="panel.css"></head><body>
+<link rel="stylesheet" href="panel.css?v=<?= filemtime(__DIR__ . '/panel.css') ?>"></head><body>
 <header><b class="logo">Pedrixx</b><?php if ($dentro): ?>
 <nav aria-label="Panel"><?php foreach (['canciones' => 'Canciones', 'discos' => 'Discos', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
 <div class="fila"><a href="../" target="_blank" rel="noopener">Ver sitio</a><?= boton('salir', 0, 'Salir') ?></div><?php endif ?></header>
@@ -118,6 +118,21 @@ elseif ($p === 'perfil'): ?>
 <?= campo('correo', 'Correo de contacto (será público)', ajuste('correo'), 'type="email"') . campo('whatsapp', 'WhatsApp con código de país (será público)', ajuste('whatsapp'), 'inputmode="tel"') ?>
 <progress max="100" value="0" hidden aria-label="Subida"></progress><button>Guardar mis datos</button></form>
 
+<?php elseif ($p === 'varias'):
+$lista = array_map(fn($d) => $d + ['canciones' => filas('SELECT id,titulo,visible,audio<>\'\' AS lista FROM canciones WHERE disco_id=? ORDER BY orden,id', [$d['id']])], filas('SELECT id,titulo FROM discos ORDER BY orden,id'));
+$tope = (int) ini_get('upload_max_filesize'); ?>
+<h1>Subir un disco completo</h1>
+<p>Elige el disco y selecciona todos sus MP3 juntos. El panel reconoce cada canción por el nombre del archivo.</p>
+<form class="ficha" id="varias" data-discos="<?= e(json_encode($lista)) ?>" data-tope="<?= $tope ?>"><?= csrf() ?>
+<label for="vdisco">Disco</label><select id="vdisco"><?php foreach ($lista as $d): ?><option value="<?= $d['id'] ?>"<?= ajuste('destacado') === (string) $d['id'] ? ' selected' : '' ?>><?= e($d['titulo']) ?></option><?php endforeach ?></select>
+<label for="varchivos">Archivos MP3</label><input id="varchivos" type="file" multiple accept=".mp3,audio/mpeg"><small>Máximo <?= $tope ?> MB por canción.</small>
+<ul class="lista" id="vlista"></ul>
+<fieldset><legend>¿Qué escucha la gente?</legend>
+<label class="op"><input type="radio" name="modo" value="adelanto" checked> Solo un adelanto de <?= SEG_ADELANTO ?> segundos</label>
+<label class="op"><input type="radio" name="modo" value="completa"> La canción completa</label></fieldset>
+<p id="vestado" role="status"></p>
+<div class="fila"><button disabled>Subir canciones</button><a href="?">Volver a canciones</a></div></form>
+
 <?php elseif ($p === 'clave'): ?>
 <h1>Cambiar contraseña</h1>
 <form method="post" action="./?p=clave" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="clave">
@@ -127,11 +142,11 @@ elseif ($p === 'perfil'): ?>
 <button>Cambiar contraseña</button></form>
 
 <?php else: ?>
-<div class="titulo"><h1>Canciones</h1><a class="btn" href="?p=cancion">Subir canción</a></div>
+<div class="titulo"><h1>Canciones</h1><div class="fila"><a href="?p=varias">Subir un disco completo</a><a class="btn" href="?p=cancion">Subir canción</a></div></div>
 <?php foreach ([...filas('SELECT id,titulo FROM discos ORDER BY orden,id'), ['id' => null, 'titulo' => 'Sin disco']] as $d):
 $cs = filas('SELECT * FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$d['id']]); if (!$cs) continue; ?>
 <h2><?= e($d['titulo']) ?></h2><ul class="lista">
 <?php foreach ($cs as $c): ?><li id="c<?= $c['id'] ?>"><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b><small><?= $c['audio'] ? ($c['modo'] === 'completa' ? 'Canción completa' : 'Adelanto') : 'Sin audio' ?><?= $c['visible'] ? '' : ' · Oculta' ?></small></a>
 <span class="fila"><?= flechas('mover_cancion', $c['id'], $c['titulo']) ?></span></li><?php endforeach ?></ul>
 <?php endforeach; endif ?>
-</main><script src="panel.js"></script></body></html>
+</main><script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script></body></html>

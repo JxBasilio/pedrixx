@@ -35,3 +35,4 @@ header .mini{box-shadow:inset 0 0 0 1px currentColor}
 .vista{width:140px;height:auto}
 audio,progress{width:100%}progress{accent-color:#ff7a55;height:14px}
 .aviso{padding:12px 16px;margin:0 0 20px;background:#14532d;color:#fff;border-radius:4px}.mal{background:#a01f12}
+.archivo{flex:1;display:grid;gap:6px;padding:6px 0}.archivo label{font-weight:700;overflow-wrap:anywhere}#vestado{margin:8px 0 0;font-weight:700}#vestado:empty{display:none}
