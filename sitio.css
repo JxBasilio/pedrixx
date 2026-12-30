@@ -85,5 +85,7 @@ footer small{display:block;font-size:14px;margin-top:10px}
 @media(max-width:760px){.azul .songs{columns:1}}
 .tapa{max-width:420px;margin-top:28px}
 .legal{flex:1 0 100%;padding-top:24px;border-top:1px solid #ffffff40;font-size:16px}.legal p+p{margin-top:6px;max-width:68ch}
-.dedi{background:#4d0a07}.dedi .duo{align-items:center}.dedi img{aspect-ratio:auto}
-.dedi blockquote{margin:20px 0 14px;font-size:clamp(20px,2.3vw,27px);line-height:1.4}
+.dedi{flex:1 0 100%;display:flex;align-items:center;gap:20px;padding:14px;background:#4d0a07;text-decoration:none}
+.dedi:hover{background:#3d0806}.dedi img{width:132px;aspect-ratio:auto;flex:none}
+.dedi b{display:block;font-size:21px;line-height:1.25;margin-bottom:4px}.dedi u{text-underline-offset:4px;white-space:nowrap}
+@media(max-width:480px){.dedi{align-items:flex-start;gap:14px}.dedi img{width:92px}}
