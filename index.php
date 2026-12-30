@@ -119,6 +119,13 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
   <?php if ($foto): ?><img src="<?= e(imagen($foto)) ?>" width="480" height="480" loading="lazy" alt="Pedrixx"><?php endif ?>
   <div><h2>Historia</h2><p><?= e($bio) ?></p></div></div></section>
 <?php endif ?>
+<section class="band dedi" id="dedicatoria"><div class="in duo">
+  <img src="img/dedicatoria.jpg" loading="lazy" alt="Pastel de cumpleaños negro y rojo entre rayos">
+  <div><h2>Una dedicatoria para Pedrixx</h2>
+   <blockquote>“Sigue creando. Sigue siendo tú. Todavía hay mucho por descubrir.”</blockquote>
+   <p>De su amigo Basilio, por su cumpleaños.</p>
+   <div class="acts"><a class="btn" href="https://felicidades-bro.ibasilio.com/">Leer la dedicatoria</a></div></div>
+ </div></section>
 </main>
 <footer class="band"><div class="in">
  <div><h2>Pedrixx</h2></div>
