@@ -1,0 +1,9 @@
+DirectoryIndex index.php
+Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(inc|datos|\.git)(/|$) - [F,L]
+</IfModule>
+<FilesMatch "^(\.|.*\.(md|sqlite|ini)$)">
+Require all denied
+</FilesMatch>

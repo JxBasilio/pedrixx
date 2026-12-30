@@ -1,0 +1,155 @@
+<?php
+declare(strict_types=1);
+if (!defined('RAIZ')) { http_response_code(403); exit; }
+
+class Aviso extends Exception {}
+function texto(string $k, int $max = 200): string { return mb_substr(trim((string) (is_string($_POST[$k] ?? null) ? $_POST[$k] : '')), 0, $max); }
+function enlace(string $k): string {
+    $u = texto($k, 500);
+    if ($u === '') return '';
+    if (!preg_match('~^https?://~i', $u)) $u = 'https://' . $u;
+    if (!filter_var($u, FILTER_VALIDATE_URL)) throw new Aviso('Este enlace no es válido: ' . $u);
+    return $u;
+}
+function subida(string $k): ?string {
+    $a = $_FILES[$k] ?? null;
+    if (!$a || $a['error'] === UPLOAD_ERR_NO_FILE) return null;
+    if (in_array($a['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) throw new Aviso('El archivo pesa más de lo que permite el servidor (' . ini_get('upload_max_filesize') . ').');
+    if ($a['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($a['tmp_name'])) throw new Aviso('El archivo no llegó completo. Inténtalo otra vez.');
+    return $a['tmp_name'];
+}
+function guardar_imagen(string $k, string $anterior): string {
+    if (!$t = subida($k)) return $anterior;
+    $ext = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][(@getimagesize($t) ?: [2 => 0])[2]] ?? null;
+    if (!$ext) throw new Aviso('La imagen debe ser JPG, PNG o WebP.');
+    if (filesize($t) > 8 * 1048576) throw new Aviso('La imagen no puede pesar más de 8 MB.');
+    $n = bin2hex(random_bytes(16)) . ".$ext";
+    if (!move_uploaded_file($t, datos() . "/img/$n")) throw new Aviso('No se pudo guardar la imagen.');
+    borrar_imagen($anterior);
+    return $n;
+}
+function borrar_imagen(string $f): void { if ($f !== '' && !str_contains($f, '/')) @unlink(datos() . "/img/$f"); }
+function borrar_audio(string $f): void { if ($f !== '' && !str_contains($f, '/')) @unlink(datos() . "/audio/$f"); }
+function guardar_audio(string $anterior): string {
+    if (!$t = subida('audio')) return $anterior;
+    $c = (string) file_get_contents($t, false, null, 0, 3);
+    $mp3 = $c === 'ID3' || (strlen($c) === 3 && ord($c[0]) === 0xFF && (ord($c[1]) & 0xE0) === 0xE0 && (ord($c[1]) & 0x06) === 0x02);
+    if (!$mp3) throw new Aviso('La canción debe ser un archivo MP3.');
+    $n = bin2hex(random_bytes(16)) . '.mp3';
+    if (!move_uploaded_file($t, datos() . "/audio/$n")) throw new Aviso('No se pudo guardar la canción.');
+    borrar_audio($anterior);
+    return $n;
+}
+function clave_nueva(): string {
+    $c = (string) ($_POST['clave'] ?? '');
+    if (strlen($c) < 10) throw new Aviso('La contraseña debe tener al menos 10 caracteres.');
+    if (strlen($c) > 72) throw new Aviso('La contraseña es demasiado larga.');
+    if ($c !== (string) ($_POST['clave2'] ?? '')) throw new Aviso('Las contraseñas no coinciden.');
+    return password_hash($c, PASSWORD_DEFAULT);
+}
+function frenar_intentos(): void {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    q('DELETE FROM intentos WHERE hora<?', [time() - 900]);
+    if ((int) q('SELECT COUNT(*) FROM intentos WHERE ip=?', [$ip])->fetchColumn() >= 6) throw new Aviso('Demasiados intentos. Espera 15 minutos.');
+    q('INSERT INTO intentos VALUES(?,?)', [$ip, time()]);
+}
+function entrar(): void {
+    q('DELETE FROM intentos WHERE ip=?', [$_SERVER['REMOTE_ADDR'] ?? '']);
+    session_regenerate_id(true);
+    $_SESSION['admin'] = hash('sha256', ajuste('clave'));
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
+}
+function mover(string $tabla, array $lista): void {
+    $ids = array_column($lista, 'id'); $i = array_search((int) ($_POST['id'] ?? 0), array_map('intval', $ids), true);
+    $j = $i === false ? -1 : $i + (($_POST['dir'] ?? '') === 'sube' ? -1 : 1);
+    if ($i !== false && isset($ids[$j])) [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+    db()->beginTransaction();
+    foreach ($ids as $n => $id) q("UPDATE $tabla SET orden=? WHERE id=?", [$n + 1, $id]);
+    db()->commit();
+}
+
+/** Ejecuta la acción y devuelve [mensaje, página de destino]. */
+function ejecutar(string $accion): array {
+    if ($accion === 'instalar') {
+        if (ajuste('clave') !== '') throw new Aviso('El panel ya está configurado.');
+        frenar_intentos();
+        $f = datos() . '/codigo-instalacion.txt';
+        if (!is_file($f) || !hash_equals(trim((string) file_get_contents($f)), strtoupper(texto('codigo', 40)))) throw new Aviso('El código de instalación no es correcto.');
+        $h = clave_nueva();
+        q("INSERT INTO ajustes VALUES('clave',?)", [$h]);
+        @unlink($f); entrar();
+        return ['Listo. Ya puedes administrar tu sitio.', '?'];
+    }
+    if ($accion === 'entrar') {
+        frenar_intentos();
+        if (!password_verify((string) ($_POST['clave'] ?? ''), ajuste('clave'))) throw new Aviso('Contraseña incorrecta.');
+        entrar();
+        return ['', '?'];
+    }
+    if (!es_admin()) throw new Aviso('Tu sesión terminó. Vuelve a entrar.');
+    $id = (int) ($_POST['id'] ?? 0);
+    switch ($accion) {
+        case 'salir':
+            $_SESSION = []; session_regenerate_id(true);
+            return ['', '?'];
+        case 'cancion':
+            $c = $id ? fila('SELECT * FROM canciones WHERE id=?', [$id]) : ['audio' => '', 'portada' => '', 'segundos' => 0, 'disco_id' => null];
+            if (!$c) throw new Aviso('Esa canción ya no existe.');
+            if (($t = texto('titulo')) === '') throw new Aviso('Escribe el título de la canción.');
+            $disco = (int) ($_POST['disco'] ?? 0) ?: null;
+            if ($disco && !fila('SELECT id FROM discos WHERE id=?', [$disco])) throw new Aviso('Ese disco ya no existe.');
+            $nuevo = isset($_FILES['audio']) && $_FILES['audio']['error'] === UPLOAD_ERR_OK;
+            $portada = guardar_imagen('portada', $c['portada']);
+            $audio = guardar_audio($c['audio']);
+            $seg = $nuevo ? min(86400, max(0, (int) ($_POST['segundos'] ?? 0))) : (int) $c['segundos'];
+            $modo = ($_POST['modo'] ?? '') === 'completa' ? 'completa' : 'adelanto';
+            $vis = isset($_POST['visible']) ? 1 : 0;
+            if ($id) q('UPDATE canciones SET titulo=?,disco_id=?,segundos=?,audio=?,modo=?,portada=?,visible=? WHERE id=?', [$t, $disco, $seg, $audio, $modo, $portada, $vis, $id]);
+            else q('INSERT INTO canciones(titulo,disco_id,segundos,audio,modo,portada,visible,orden) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(orden),0)+1 FROM canciones WHERE disco_id IS ?))', [$t, $disco, $seg, $audio, $modo, $portada, $vis, $disco]);
+            return ["Se guardó “{$t}”.", '?'];
+        case 'borrar_cancion':
+            if ($c = fila('SELECT * FROM canciones WHERE id=?', [$id])) { q('DELETE FROM canciones WHERE id=?', [$id]); borrar_audio($c['audio']); borrar_imagen($c['portada']); }
+            return ['Canción borrada.', '?'];
+        case 'mover_cancion':
+            if ($c = fila('SELECT disco_id FROM canciones WHERE id=?', [$id])) mover('canciones', filas('SELECT id FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$c['disco_id']]));
+            return ['', '?#c' . $id];
+        case 'disco':
+            $d = $id ? fila('SELECT * FROM discos WHERE id=?', [$id]) : ['portada' => ''];
+            if (!$d) throw new Aviso('Ese disco ya no existe.');
+            if (($t = texto('titulo')) === '') throw new Aviso('Escribe el título del disco.');
+            $tipo = in_array($_POST['tipo'] ?? '', ['Álbum', 'EP', 'Sencillo', 'Otro'], true) ? $_POST['tipo'] : 'Otro';
+            $anio = texto('anio', 4);
+            if ($anio !== '' && !preg_match('/^\d{4}$/', $anio)) throw new Aviso('El año debe tener cuatro números.');
+            $v = [$t, $tipo, $anio, enlace('apple'), enlace('deezer'), enlace('spotify'), isset($_POST['visible']) ? 1 : 0, guardar_imagen('portada', $d['portada'])];
+            if ($id) q('UPDATE discos SET titulo=?,tipo=?,anio=?,apple=?,deezer=?,spotify=?,visible=?,portada=? WHERE id=?', [...$v, $id]);
+            else { q('INSERT INTO discos(titulo,tipo,anio,apple,deezer,spotify,visible,portada,orden) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(orden),0)+1 FROM discos))', $v); $id = (int) db()->lastInsertId(); }
+            if (isset($_POST['destacado'])) guardar_ajuste('destacado', (string) $id);
+            return ["Se guardó “{$t}”.", '?p=discos'];
+        case 'borrar_disco':
+            if ($d = fila('SELECT * FROM discos WHERE id=?', [$id])) {
+                db()->beginTransaction();
+                q('UPDATE canciones SET disco_id=NULL,visible=0 WHERE disco_id=?', [$id]);
+                q('DELETE FROM discos WHERE id=?', [$id]);
+                db()->commit();
+                borrar_imagen($d['portada']);
+            }
+            return ['Disco borrado. Sus canciones quedaron ocultas en “Sin disco”.', '?p=discos'];
+        case 'mover_disco':
+            mover('discos', filas('SELECT id FROM discos ORDER BY orden,id'));
+            return ['', '?p=discos#d' . $id];
+        case 'perfil':
+            $v = ['intro' => texto('intro', 400), 'bio' => texto('bio', 4000), 'frase' => texto('frase', 300), 'whatsapp' => (string) preg_replace('/\D/', '', texto('whatsapp', 30)), 'correo' => texto('correo')];
+            if ($v['correo'] !== '' && !filter_var($v['correo'], FILTER_VALIDATE_EMAIL)) throw new Aviso('El correo no es válido.');
+            foreach (REDES as $r => $_) $v[$r] = enlace($r);
+            $v['foto'] = guardar_imagen('foto', ajuste('foto'));
+            if (isset($_POST['quitar_foto'])) { borrar_imagen($v['foto']); $v['foto'] = ''; }
+            foreach ($v as $k => $x) guardar_ajuste($k, $x);
+            return ['Tus datos se guardaron.', '?p=perfil'];
+        case 'clave':
+            frenar_intentos();
+            if (!password_verify((string) ($_POST['actual'] ?? ''), ajuste('clave'))) throw new Aviso('La contraseña actual no es correcta.');
+            guardar_ajuste('clave', clave_nueva()); entrar();
+            return ['Contraseña cambiada. Se cerraron las demás sesiones.', '?p=clave'];
+    }
+    throw new Aviso('No reconozco esa acción.');
+}
