@@ -123,9 +123,9 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <footer class="band"><div class="in">
  <div><h2>Pedrixx</h2></div>
  <div class="acts"><?php foreach ($redes as $k => $u): ?><a class="btn line" href="<?= e($u) ?>"><?= REDES[$k] ?></a><?php endforeach; if ($wa): ?><a class="btn" href="https://wa.me/<?= e($wa) ?>">WhatsApp</a><?php endif; if ($correo): ?><a class="btn" href="mailto:<?= e($correo) ?>">Escríbeme</a><?php endif ?></div>
- <a class="dedi" id="dedicatoria" href="dedicatoria/"><img src="img/dedicatoria.jpg" width="900" height="650" loading="lazy" alt=""><span><b>Una dedicatoria para Pedrixx</b>De su amigo Basilio, por su cumpleaños. <u>Leerla completa</u></span></a>
  <div class="legal"><p><b>© <?= date('Y') ?> Pedrixx. Todos los derechos reservados.</b></p>
- <p>La música, las letras, las portadas y las imágenes de este sitio están protegidas por derechos de autor y pertenecen a su autor o a sus respectivos titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p></div>
+ <p>La música, las letras, las portadas y las imágenes de este sitio están protegidas por derechos de autor y pertenecen a su autor o a sus respectivos titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p>
+ <p><a class="dedi" href="dedicatoria/">Dedicatoria de su amigo Basilio</a></p></div>
 </div></footer>
 <div class="pl" id="pl" role="region" aria-label="Reproductor" hidden><button type="button" id="pp">Pausar</button><b id="pt"></b><span id="ps"></span><input id="pr" type="range" min="0" max="100" step="1" value="0" aria-label="Posición"></div>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>
