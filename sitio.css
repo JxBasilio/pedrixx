@@ -84,3 +84,4 @@ footer small{display:block;font-size:14px;margin-top:10px}
 .conpl{padding-bottom:104px}
 @media(max-width:760px){.azul .songs{columns:1}}
 .tapa{max-width:420px;margin-top:28px}
+.legal{flex:1 0 100%;padding-top:24px;border-top:1px solid #ffffff40;font-size:16px}.legal p+p{margin-top:6px;max-width:68ch}
