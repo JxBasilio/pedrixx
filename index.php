@@ -199,7 +199,7 @@ saludo(); setInterval(saludo, 15000);
    <label for="fnombre">Tu nombre (opcional)</label><input id="fnombre" name="nombre" maxlength="60" autocomplete="given-name">
    <label for="fcorreo">Tu correo</label><input id="fcorreo" name="correo" type="email" required maxlength="200" autocomplete="email" aria-describedby="festado">
    <input class="web" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-   <label class="op"><input type="checkbox" name="acepto" value="1"> Acepto recibir correos sobre su música nueva. Mi correo se usa solo para eso y puedo salirme cuando quiera.</label>
+   <label class="op"><input type="checkbox" name="acepto" value="1"> Acepto recibir correos sobre su música nueva. Mi correo se usa solo para eso y puedo salirme cuando quiera. <a href="legal.php#aviso" target="_blank">Aviso de privacidad</a></label>
    <button class="btn">Registrarme</button><p id="festado" role="status"></p>
   </form></div></section>
 <?php endif ?>
@@ -214,8 +214,10 @@ saludo(); setInterval(saludo, 15000);
 
  <div class="acts"><?php if ($wa): ?><a class="btn" href="https://wa.me/<?= e($wa) ?>">WhatsApp</a><?php endif; if ($correo): ?><a class="btn" href="mailto:<?= e($correo) ?>">Escríbeme</a><?php endif ?></div><?php endif ?>
 
- <div class="legal"><p><b>© <?= date('Y') ?> Pedrixx. Todos los derechos reservados.</b></p>
- <p>La música, las letras, las portadas y las imágenes de este sitio están protegidas por derechos de autor y pertenecen a su autor o a sus respectivos titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p>
+ <div class="legal"><p><b>Copyright © <?= date('Y') ?> Pedrixx. Todos los derechos reservados.</b></p>
+ <p>Las canciones de esta plataforma están protegidas por derechos de autor y pertenecen a Pedrixx, igual que sus letras, portadas e imágenes. En las colaboraciones, también pertenecen a sus demás titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p>
+ <p>Solo pedimos datos simples y son opcionales. No copiamos ni guardamos información de tu dispositivo.</p>
+ <nav class="avisos" aria-label="Avisos legales"><a href="legal.php#terminos">Términos y condiciones</a><a href="legal.php#aviso">Aviso de privacidad</a><a href="legal.php#politica">Política de privacidad</a></nav>
  <p><a class="dedi" href="dedicatoria/">Dedicatoria de su amigo Basilio</a></p></div>
 </div></footer>
 <div class="pl" id="pl" role="region" aria-label="Reproductor" hidden>
