@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../inc/base.php';
 require __DIR__ . '/../inc/correo.php';
+require __DIR__ . '/../inc/codigos.php';
 require __DIR__ . '/acciones.php';
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
@@ -25,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $ok = $_SESSION['ok'] ?? ''; unset($_SESSION['ok']);
 $clave = ajuste('clave'); $dentro = es_admin(); $nuevos = $dentro ? (int) q('SELECT COUNT(*) FROM mensajes WHERE leido=0')->fetchColumn() : 0;
-$p = $dentro ? (string) ($_GET['p'] ?? 'inicio') : ($clave === '' ? 'instalar' : 'entrar');
+$p = $dentro ? (string) ($_GET['p'] ?? 'inicio') : ($clave === '' ? 'instalar' : (in_array($_GET['p'] ?? '', ['olvide', 'codigo'], true) ? $_GET['p'] : 'entrar'));
+if (!$dentro && $p === 'codigo' && !codigo_pendiente('entrar')) $p = 'olvide';
 if ($p === 'instalar' && !is_file($f = datos() . '/codigo-instalacion.txt')) {
     file_put_contents($f, strtoupper(implode('-', str_split(bin2hex(random_bytes(8)), 4))) . "\n");
 }
@@ -55,7 +57,7 @@ function vista(string $f): string { return $f ? '<img class="vista" alt="Imagen 
 <p id="error" role="alert"<?= isset($error) ? '' : ' hidden' ?>><?= e($error ?? '') ?></p>
 <label for="clave">Contraseña del panel</label><input id="clave" name="clave" type="password" required autocomplete="current-password" autofocus>
 <p id="mayus" role="status" hidden>Tienes activadas las mayúsculas.</p>
-<button class="btn">Entrar</button></form><a href="../">Volver al sitio</a></div></div>
+<button class="btn">Entrar</button></form><div class="salidas"><a href="?p=olvide">¿Olvidaste tu contraseña?</a><a href="../">Volver al sitio</a></div></div></div>
 <script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script><script src="../inicio.js?v=<?= filemtime(__DIR__ . '/../inicio.js') ?>"></script><script src="entrada.js?v=<?= filemtime(__DIR__ . '/entrada.js') ?>"></script></body></html>
 <?php exit; endif ?>
 <link rel="stylesheet" href="panel.css?v=<?= filemtime(__DIR__ . '/panel.css') ?>"></head><body>
@@ -75,6 +77,40 @@ if ($p === 'instalar'): ?>
 <label for="clave2">Repite la contraseña</label><input id="clave2" name="clave2" type="password" required autocomplete="new-password">
 <button>Crear y entrar</button></form>
 
+<?php elseif (!$dentro && $p === 'olvide'): ?>
+<h1>Recupera tu entrada</h1>
+<?php if (ajuste('correo_admin') !== ''): ?><p>Te enviaremos un código de 6 números al correo privado que registraste en el panel.</p>
+<form method="post" action="./?p=olvide" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="pedir_codigo"><button>Enviar código</button></form>
+<?php else: ?><p>Este panel todavía no tiene un correo privado registrado, así que no se puede enviar un código. Pide ayuda a quien administra el hosting.</p><?php endif ?>
+<p><a href="./">Volver a la entrada</a></p>
+
+<?php elseif (!$dentro && $p === 'codigo'): ?>
+<h1>Escribe el código</h1>
+<p>Lo enviamos a tu correo privado. Si no lo ves, busca en spam. Vence en 15 minutos.</p>
+<form method="post" action="./?p=codigo" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="recuperar">
+<?= campo('codigo', 'Código', '', 'class="cod" required inputmode="numeric" autocomplete="one-time-code" maxlength="9" autofocus') ?>
+<label for="clave">Contraseña nueva</label><input id="clave" name="clave" type="password" minlength="10" maxlength="72" required autocomplete="new-password"><small>Al menos 10 caracteres.</small>
+<label for="clave2">Repite la contraseña</label><input id="clave2" name="clave2" type="password" required autocomplete="new-password">
+<button>Guardar y entrar</button></form>
+<p>¿No llegó? <a href="?p=olvide">Pide otro código</a></p>
+
+<?php elseif ($p === 'privado'): $pen = codigo_pendiente('correo'); $act = ajuste('correo_admin'); if ($pen): ?>
+<h1>Confirma tu correo</h1>
+<p>Enviamos un código de 6 números a <b><?= e($pen['correo']) ?></b>. Si no lo ves, busca en spam. Vence en 15 minutos.</p>
+<form method="post" action="./?p=privado" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="confirmar_privado">
+<?= campo('codigo', 'Código', '', 'class="cod" required inputmode="numeric" autocomplete="one-time-code" maxlength="9" autofocus') ?>
+<button>Confirmar correo</button></form>
+<?= boton('otro_correo', 0, 'Usar otro correo') ?>
+<?php else: ?>
+<h1><?= $act ? 'Cambiar correo privado' : 'Registra tu correo privado' ?></h1>
+<p>Si olvidas tu contraseña, ahí te llega un código para crear otra. No aparece en tu sitio. Usa uno que solo abras tú.</p>
+<?php if (!cuenta_correo()): ?><p>Primero <a href="?p=fans">conecta el correo del sitio</a>, porque desde ahí se envían los códigos.</p><?php else: ?>
+<form method="post" action="./?p=privado" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="correo_privado">
+<?= campo('correo_admin', 'Tu correo privado', (string) ($_POST['correo_admin'] ?? ''), 'type="email" maxlength="200" required autocomplete="email"') ?>
+<label for="actual">Contraseña del panel</label><input id="actual" name="actual" type="password" required autocomplete="current-password">
+<button>Enviar código</button></form><?php endif; endif ?>
+<p><a href="<?= $act ? '?p=clave' : './' ?>"><?= $act ? 'Volver' : 'Ahora no' ?></a></p>
+
 <?php elseif ($p === 'inicio'): limpiar_historias();
 $n = fila("SELECT COUNT(*) AS c,SUM(audio='') AS a,SUM(audio<>'' AND letra='') AS l FROM canciones WHERE visible=1"); $tot = (int) $n['c'];
 $fans = (int) q('SELECT COUNT(*) FROM fans WHERE confirmado>0')->fetchColumn(); $h = fila('SELECT COUNT(*) AS n,COALESCE(SUM(vistas),0) AS v FROM historias');
@@ -85,6 +121,7 @@ if ($x = count(sin_avisar()) and $fans) $falta[] = ['?p=fans', 'Avisa a tus fans
 if ($x = (int) $n['a']) $falta[] = ['?p=varias', 'Sube los MP3 que faltan', $cu($x, 'canción sin audio', 'canciones sin audio')];
 if ($x = (int) $n['l']) $falta[] = ['?p=canciones', 'Agrega las letras que faltan', $cu($x, 'canción sin letra', 'canciones sin letra')];
 if (!cuenta_correo()) $falta[] = ['?p=fans', 'Conecta el correo para tus fans', 'El registro todavía no aparece en tu sitio'];
+if (ajuste('correo_admin') === '') array_unshift($falta, ['?p=privado', 'Registra tu correo privado', 'Para recuperar la entrada si olvidas tu contraseña']);
 if (ajuste('correo') === '') $falta[] = ['?p=perfil', 'Agrega un correo de contacto', 'También sale en el aviso de privacidad'];
 if (($re = (int) ajuste('respaldo')) < time() - 30 * DIA) $falta[] = ['#respaldo', 'Guarda una copia de seguridad', $re ? 'La última es del ' . date('d/m/Y', $re) : 'Todavía no tienes ninguna'];
 if (ajuste('bio') === '') $falta[] = ['?p=perfil', 'Cuenta tu historia', 'Todavía está vacía']; ?>
@@ -285,6 +322,8 @@ $fans = filas('SELECT * FROM fans ORDER BY creado DESC'); $van = count(array_fil
 <label for="clave">Contraseña nueva</label><input id="clave" name="clave" type="password" minlength="10" maxlength="72" required autocomplete="new-password">
 <label for="clave2">Repite la nueva</label><input id="clave2" name="clave2" type="password" required autocomplete="new-password">
 <button>Cambiar contraseña</button></form>
+<h2>Correo privado</h2><?php if ($c = ajuste('correo_admin')): ?><p>Si olvidas tu contraseña, el código llega a <b><?= e($c) ?></b>.<?= cuenta_correo() ? '' : ' Falta conectar el correo del sitio en Fans para poder enviarlo.' ?></p><p><a href="?p=privado">Cambiar correo privado</a></p>
+<?php else: ?><p>Todavía no tienes uno. Sin él no podrás recuperar la entrada si olvidas tu contraseña.</p><p><a class="btn" href="?p=privado">Registrar correo privado</a></p><?php endif ?>
 
 <?php else: ?>
 <div class="titulo"><h1>Canciones</h1><div class="fila"><a href="?p=varias">Subir un disco completo</a><a class="btn" href="?p=cancion">Subir canción</a></div></div>

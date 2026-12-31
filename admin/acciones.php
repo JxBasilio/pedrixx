@@ -117,13 +117,25 @@ function ejecutar(string $accion): array {
         $h = clave_nueva();
         q("INSERT INTO ajustes VALUES('clave',?)", [$h]);
         @unlink($f); entrar();
-        return ['Listo. Ya puedes administrar tu sitio.', '?'];
+        return ['Listo. Ya puedes administrar tu sitio.', '?p=privado'];
     }
     if ($accion === 'entrar') {
         frenar_intentos();
         if (!password_verify((string) ($_POST['clave'] ?? ''), ajuste('clave'))) throw new Aviso('Contraseña incorrecta.');
         entrar();
-        return ['', '?'];
+        return ['', ajuste('correo_admin') === '' ? '?p=privado' : '?'];
+    }
+    if ($accion === 'pedir_codigo') {
+        if (ajuste('correo_admin') === '') throw new Aviso('Este panel todavía no tiene un correo privado registrado.');
+        mandar_codigo('entrar', ajuste('correo_admin'), 'Recupera tu entrada', 'Usa este código para crear una contraseña nueva en tu panel.');
+        return ['', '?p=codigo'];
+    }
+    if ($accion === 'recuperar') {
+        $h = clave_nueva(); // primero la contraseña, para no gastar el código si no coincide
+        $c = usar_codigo('entrar');
+        guardar_ajuste('clave', $h); q('DELETE FROM intentos WHERE ip=?', [$_SERVER['REMOTE_ADDR'] ?? '']); entrar();
+        avisar_seguridad($c, 'Se creó una contraseña nueva con un código enviado a este correo.');
+        return ['Contraseña cambiada. Se cerraron las demás sesiones.', '?'];
     }
     if (!es_admin()) throw new Aviso('Tu sesión terminó. Vuelve a entrar.');
     $id = (int) ($_POST['id'] ?? 0);
@@ -334,10 +346,26 @@ function ejecutar(string $accion): array {
         case 'cancelar_envio':
             q('DELETE FROM cola WHERE estado=0');
             return ['Se canceló lo que faltaba por enviar.', '?p=fans'];
+        case 'correo_privado':
+            $c = texto('correo_admin', 200);
+            if (!filter_var($c, FILTER_VALIDATE_EMAIL)) throw new Aviso('Revisa el correo: parece que le falta algo.');
+            frenar_intentos();
+            if (!password_verify((string) ($_POST['actual'] ?? ''), ajuste('clave'))) throw new Aviso('La contraseña actual no es correcta.');
+            mandar_codigo('correo', $c, 'Confirma tu correo privado', 'Escribe este código en tu panel para confirmar que este correo es tuyo.');
+            return ['', '?p=privado'];
+        case 'confirmar_privado':
+            $antes = ajuste('correo_admin'); $c = usar_codigo('correo');
+            guardar_ajuste('correo_admin', $c);
+            if ($antes !== '' && strcasecmp($antes, $c)) avisar_seguridad($antes, 'El correo privado de tu panel cambió. Los códigos ya no llegarán aquí.');
+            return ['Correo privado confirmado. Ahí te llegará el código si olvidas tu contraseña.', '?p=clave'];
+        case 'otro_correo':
+            guardar_ajuste('codigo_correo', '');
+            return ['', '?p=privado'];
         case 'clave':
             frenar_intentos();
             if (!password_verify((string) ($_POST['actual'] ?? ''), ajuste('clave'))) throw new Aviso('La contraseña actual no es correcta.');
             guardar_ajuste('clave', clave_nueva()); entrar();
+            avisar_seguridad(ajuste('correo_admin'), 'La contraseña de tu panel cambió.');
             return ['Contraseña cambiada. Se cerraron las demás sesiones.', '?p=clave'];
     }
     throw new Aviso('No reconozco esa acción.');

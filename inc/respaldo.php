@@ -8,7 +8,7 @@ function enviar_respaldo(): never {
     db()->exec('VACUUM INTO ' . db()->quote($tmp));
     // La contraseña del correo está guardada tal cual, así que no sale en la copia
     $c = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-    $c->exec("PRAGMA secure_delete=ON; PRAGMA journal_mode=DELETE; DELETE FROM ajustes WHERE clave='envio_clave'; DELETE FROM intentos; VACUUM"); $c = null;
+    $c->exec("PRAGMA secure_delete=ON; PRAGMA journal_mode=DELETE; DELETE FROM ajustes WHERE clave='envio_clave' OR clave LIKE 'codigo%'; DELETE FROM intentos; VACUUM"); $c = null;
     $leeme = "Copia de seguridad del sitio de Pedrixx, " . date('d/m/Y') . "\r\n\r\nTiene las canciones, letras, fotos, videos, historias, mensajes y la lista de fans.\r\nGuárdala en un lugar privado: incluye los correos de los fans.\r\n\r\nPara restaurarla en Hostinger, entra al administrador de archivos y reemplaza el contenido\r\nde la carpeta " . basename($d) . " con el de la carpeta pedrixx-datos de este ZIP.\r\nDespués entra al panel, abre Fans y vuelve a escribir la contraseña del correo.\r\n";
     $lista = [['LEEME.txt', null, strlen($leeme)], ['pedrixx-datos/pedrixx.sqlite', $tmp, filesize($tmp)]];
     foreach (['audio', 'img', 'historias', 'videos'] as $s) foreach (glob("$d/$s/*") ?: [] as $f) if (is_file($f)) $lista[] = ["pedrixx-datos/$s/" . basename($f), $f, filesize($f)];

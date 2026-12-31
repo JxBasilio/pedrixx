@@ -16,3 +16,4 @@
 @keyframes fallo{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 @media(prefers-reduced-motion:reduce){.fallo .letras{animation:none}.entrando .pase{transition:none}}
 @media(max-height:520px){.pase{gap:12px;padding:10px 0}.pase h1{font-size:min(16vw,22vh)}}
+.salidas{display:flex;flex-wrap:wrap;justify-content:center;gap:0 28px}
