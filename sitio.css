@@ -80,9 +80,6 @@ footer small{display:block;font-size:14px;margin-top:10px}
 .tapa{max-width:420px;margin-top:28px}
 .legal{flex:1 0 100%;padding-top:24px;border-top:1px solid #ffffff40;font-size:16px}.legal p+p{margin-top:6px;max-width:68ch}
 .dedi{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
-.fiesta{padding:clamp(22px,3vw,36px) max(5vw,18px);background:var(--light);color:#4d0a07}
-.fiesta[hidden]{display:none}
-.fiesta h2{font-size:clamp(30px,4.4vw,48px)}.fiesta p{margin-top:10px;max-width:62ch;font-size:clamp(17px,1.7vw,20px)}
 .redes{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:28px clamp(28px,5vw,72px)}
 .redes h3{font-size:19px;margin-bottom:14px}
 @media(max-width:760px){.redes{grid-template-columns:1fr}.redes .acts{display:grid;grid-template-columns:1fr 1fr}.redes .btn{justify-content:center;padding:10px 12px}nav div{gap:16px}}
@@ -122,7 +119,6 @@ h1:focus{outline:none}
 .bienv :is(p,.acts){animation:sube .7s ease-out .9s backwards}.bienv .acts{animation-delay:1.2s}
 @keyframes sube{from{opacity:0;transform:translateY(18px)}}
 @media(max-width:480px){.bienv .acts{flex-direction:column;width:min(100%,280px)}}
-.fiesta a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
 #luces{display:none}.entrada.festejo #luces{display:block;z-index:0;pointer-events:none}
 .festejo .orbita{display:none!important}.entrada.festejo .hero{touch-action:none;user-select:none;-webkit-user-select:none}
 .entrada.festejo .hero::after{background:linear-gradient(#1a040373,#1a0403b3 55%,#1a0403f2)}
@@ -133,3 +129,5 @@ h1:focus{outline:none}
 .cifra{font:400 min(15vw,140px,26vh)/1.1 var(--marker);font-variant-numeric:tabular-nums}.luces .cifra{display:none}
 .festejo .bienv .falta{min-height:1.5em;font-size:clamp(17px,1.7vw,21px);font-weight:700;color:#ffb497;opacity:0;transition:opacity .6s;animation:none}.falta.ya{opacity:1!important}
 @media(max-height:520px){.festejo .bienv{gap:12px;padding-bottom:14px}.nocturno{gap:4px}.festejo .bienv #fx{font-size:16px;max-width:46em}}
+/* Textos del 31 y del 1: solo los usa la bienvenida (fiesta.js) */
+.fiesta{display:none}

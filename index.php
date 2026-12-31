@@ -60,8 +60,8 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <link rel="stylesheet" href="sitio.css?v=<?= filemtime(__DIR__ . '/sitio.css') ?>">
 </head>
 <body>
-<section class="fiesta" data-dia="2026-12-31" aria-label="Mensaje de fin de año" hidden><div class="in"><h2>Última noche del 2026</h2><p>Gracias por cada canción que escuchaste y compartiste este año. Disfruta esta noche con tu gente y súbele a la música. ¡Nos vemos en el 2027!</p><a href="?bienvenida">Ver la cuenta regresiva</a></div></section>
-<section class="fiesta" data-dia="2027-01-01" aria-label="Mensaje de Año Nuevo" hidden><div class="in"><h2>¡Bienvenido, 2027!</h2><p>Feliz Año Nuevo. Que este año te traiga salud, buenos momentos y mucha música. Gracias por empezarlo aquí.</p><a href="?bienvenida">Ver el saludo con luces</a></div></section>
+<section class="fiesta" data-dia="2026-12-31" aria-label="Mensaje de fin de año" hidden><div class="in"><h2>Última noche del 2026</h2><p>Gracias por cada canción que escuchaste y compartiste este año. Disfruta esta noche con tu gente y súbele a la música. ¡Nos vemos en el 2027!</p></div></section>
+<section class="fiesta" data-dia="2027-01-01" aria-label="Mensaje de Año Nuevo" hidden><div class="in"><h2>¡Bienvenido, 2027!</h2><p>Feliz Año Nuevo. Que este año te traiga salud, buenos momentos y mucha música. Gracias por empezarlo aquí.</p></div></section>
 <script>
 { // Cada mensaje sale solo en su fecha, según el reloj del visitante. Vista previa: ?dia=31 o ?dia=1
 const ver = {31: '2026-12-31', 1: '2027-01-01'}[new URLSearchParams(location.search).get('dia')];
