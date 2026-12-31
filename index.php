@@ -81,15 +81,17 @@ saludo(); setInterval(saludo, 15000);
   </g>
   <path d="M548-20 470 120l44 8-86 128 40 10-104 190 62-164-46-8 76-134-44-10 82-160z" fill="#ff9a70" opacity=".5"/>
  </svg>
+ <canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
  <div class="in">
   <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
   <div class="first" id="inicio">
-   <div>
-    <h1>Pedrixx</h1>
+   <h1>Pedrixx</h1>
+   <div class="pie">
     <?php if (ajuste('intro')): ?><p><?= nl2br(e(ajuste('intro'))) ?></p><?php endif ?>
+
     <div class="acts"><?php if ($top): ?><a class="btn" href="#escuchar">Escuchar ahora</a><?php endif ?><a class="btn line" href="#musica">Ver toda la música</a></div>
    </div>
-   <?php if ($top && $top['portada']): ?><img src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" alt="Portada de <?= e($top['titulo']) ?>"><?php endif ?>
+   <p class="toca">Toca la tormenta para soltar un rayo</p>
   </div>
  </div>
 </header>
@@ -146,6 +148,7 @@ saludo(); setInterval(saludo, 15000);
  <p><a class="dedi" href="dedicatoria/">Dedicatoria de su amigo Basilio</a></p></div>
 </div></footer>
 <div class="pl" id="pl" role="region" aria-label="Reproductor" hidden><button type="button" id="pp">Pausar</button><b id="pt"></b><span id="ps"></span><input id="pr" type="range" min="0" max="100" step="1" value="0" aria-label="Posición"></div>
+<script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>
 </body>
 </html>
