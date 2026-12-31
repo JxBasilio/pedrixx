@@ -79,6 +79,30 @@ function guardar_historia(): array {
     if (!move_uploaded_file($t, datos() . "/historias/$n")) throw new Aviso('No se pudo guardar la historia.');
     return [$tipo, $n];
 }
+/** Saca el código de 11 letras de cualquier enlace de YouTube. */
+function codigo_youtube(string $u): string {
+    return preg_match('~(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/))([\w-]{11})(?![\w-])~i', $u, $m) ? $m[1] : '';
+}
+function bajar(string $u): string { return (string) @file_get_contents($u, false, stream_context_create(['http' => ['timeout' => 8]]), 0, 3 * 1048576); }
+/** Portada del video en YouTube, para no tener que subirla. */
+function portada_youtube(string $y): string {
+    foreach (['maxresdefault', 'sddefault', 'hqdefault'] as $t) if (str_starts_with($b = bajar("https://i.ytimg.com/vi/$y/$t.jpg"), "\xFF\xD8")) {
+        $n = bin2hex(random_bytes(16)) . '.jpg';
+        return file_put_contents(datos() . "/img/$n", $b) ? $n : '';
+    }
+    return '';
+}
+function guardar_video(string $anterior): string {
+    if (!$t = subida('archivo')) return $anterior;
+    $c = (string) file_get_contents($t, false, null, 0, 12);
+    $ext = substr($c, 4, 4) === 'ftyp' && !preg_match('/^(hei|hev|mif|avi)/', substr($c, 8, 4)) ? 'mp4' : (str_starts_with($c, "\x1A\x45\xDF\xA3") ? 'webm' : null);
+    if (!$ext) throw new Aviso('El video debe ser MP4, MOV o WebM.');
+    $n = bin2hex(random_bytes(16)) . ".$ext";
+    if (!move_uploaded_file($t, datos() . "/videos/$n")) throw new Aviso('No se pudo guardar el video.');
+    borrar_video($anterior);
+    return $n;
+}
+function borrar_video(string $f): void { if ($f !== '') @unlink(datos() . "/videos/$f"); }
 /** Canciones publicadas que todavía no se anuncian a los fans. */
 function sin_avisar(): array { return filas('SELECT c.id,c.titulo,d.titulo AS disco FROM canciones c LEFT JOIN discos d ON d.id=c.disco_id WHERE c.avisada=0 AND ' . CANCION_PUBLICA . ' ORDER BY d.orden,c.orden,c.id'); }
 function pendientes(): ?array { return fila('SELECT envio_id, COUNT(*) AS n FROM cola WHERE estado=0 GROUP BY envio_id ORDER BY envio_id LIMIT 1'); }
@@ -163,10 +187,56 @@ function ejecutar(string $accion): array {
             $v = ['intro' => texto('intro', 400), 'bio' => texto('bio', 4000), 'frase' => texto('frase', 300), 'whatsapp' => (string) preg_replace('/\D/', '', texto('whatsapp', 30)), 'correo' => texto('correo')];
             if ($v['correo'] !== '' && !filter_var($v['correo'], FILTER_VALIDATE_EMAIL)) throw new Aviso('El correo no es válido.');
             foreach (REDES as $r => $_) $v[$r] = enlace($r);
-            $v['foto'] = guardar_imagen('foto', ajuste('foto'));
-            if (isset($_POST['quitar_foto'])) { borrar_imagen($v['foto']); $v['foto'] = ''; }
+            foreach (['foto', 'foto_ancha'] as $k) {
+                $v[$k] = guardar_imagen($k, ajuste($k));
+                if (isset($_POST["quitar_$k"])) { borrar_imagen($v[$k]); $v[$k] = ''; }
+            }
             foreach ($v as $k => $x) guardar_ajuste($k, $x);
             return ['Tus datos se guardaron.', '?p=perfil'];
+        case 'video':
+            $v = $id ? fila('SELECT * FROM videos WHERE id=?', [$id]) : ['youtube' => '', 'archivo' => '', 'portada' => '', 'titulo' => ''];
+            if (!$v) throw new Aviso('Ese video ya no existe.');
+            $u = texto('enlace', 500); $y = codigo_youtube($u);
+            if ($u !== '' && $y === '') throw new Aviso('Ese enlace no es de un video de YouTube.');
+            $arch = guardar_video($v['archivo']);
+            if ($y === '' && $arch === '') throw new Aviso('Pega el enlace de YouTube o sube el video.');
+            $t = texto('titulo');
+            if ($t === '' && $y) $t = mb_substr(trim((string) (json_decode(bajar('https://www.youtube.com/oembed?format=json&url=' . rawurlencode("https://www.youtube.com/watch?v=$y")), true)['title'] ?? '')), 0, 200);
+            if ($t === '') { if ($arch !== $v['archivo']) borrar_video($arch); throw new Aviso('Escribe el título del video.'); }
+            $por = guardar_imagen('portada', $v['portada']);
+            if ($y && ($por === '' || ($y !== $v['youtube'] && $por === $v['portada']))) { if ($n = portada_youtube($y)) { borrar_imagen($por); $por = $n; } }
+            $x = [$t, $y, $arch, $por, isset($_POST['visible']) ? 1 : 0];
+            if ($id) q('UPDATE videos SET titulo=?,youtube=?,archivo=?,portada=?,visible=? WHERE id=?', [...$x, $id]);
+            else q('INSERT INTO videos(titulo,youtube,archivo,portada,visible,orden) VALUES(?,?,?,?,?,(SELECT COALESCE(MIN(orden),1)-1 FROM videos))', $x);
+            return ["Se guardó “{$t}”.", '?p=videos'];
+        case 'borrar_video':
+            if ($v = fila('SELECT * FROM videos WHERE id=?', [$id])) { q('DELETE FROM videos WHERE id=?', [$id]); borrar_video($v['archivo']); borrar_imagen($v['portada']); }
+            return ['Video borrado.', '?p=videos'];
+        case 'mover_video':
+            mover('videos', filas('SELECT id FROM videos ORDER BY orden,id'));
+            return ['', '?p=videos#v' . $id];
+        case 'fecha':
+            $f = texto('dia', 10); $h = texto('hora', 5); $c = texto('ciudad', 100);
+            if (!fecha_valida($f)) throw new Aviso('Elige el día del show.');
+            if ($c === '') throw new Aviso('Escribe la ciudad.');
+            if ($h !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h)) throw new Aviso('La hora no es válida.');
+            $x = [$f, $h, $c, texto('lugar', 150), enlace('enlace'), isset($_POST['agotado']) ? 1 : 0];
+            if ($id) q('UPDATE fechas SET dia=?,hora=?,ciudad=?,lugar=?,enlace=?,agotado=? WHERE id=?', [...$x, $id]);
+            else q('INSERT INTO fechas(dia,hora,ciudad,lugar,enlace,agotado) VALUES(?,?,?,?,?,?)', $x);
+            return ['Se guardó la fecha de ' . $c . '.', '?p=fechas'];
+        case 'borrar_fecha':
+            q('DELETE FROM fechas WHERE id=?', [$id]);
+            return ['Fecha borrada.', '?p=fechas'];
+        case 'leido':
+            q('UPDATE mensajes SET leido=1-leido WHERE id=?', [$id]);
+            return ['', '?p=mensajes#m' . $id];
+        case 'borrar_mensaje':
+            q('DELETE FROM mensajes WHERE id=?', [$id]);
+            return ['Mensaje borrado.', '?p=mensajes'];
+        case 'contratar':
+            $no = ajuste('sin_contratar') === '' ? '1' : '';
+            guardar_ajuste('sin_contratar', $no);
+            return [$no ? 'El formulario ya no aparece en tu sitio.' : 'El formulario ya aparece en tu sitio.', '?p=mensajes'];
         case 'historia':
             limpiar_historias();
             $tx = texto('texto', 220); $tipo = 'texto'; $arch = '';

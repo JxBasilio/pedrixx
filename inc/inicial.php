@@ -45,3 +45,11 @@ function agregar_redes(PDO $db): void {
         'tiktok' => 'https://www.tiktok.com/@pedrixxd', 'youtube' => 'https://www.youtube.com/@Pedrixx',
         'spotify' => 'https://open.spotify.com/artist/6kOfCOwIwo70id32NqFol6'] as $k => $v) $a->execute([$k, $v]);
 }
+
+/** Sus videos oficiales y su foto, para que los apartados nuevos no empiecen vacíos. */
+function agregar_videos(PDO $db): void {
+    $i = $db->prepare('INSERT INTO videos(titulo,youtube,portada,orden) VALUES(?,?,?,?)');
+    foreach ([['Lo hermoso del caos', 'kf8A_YZhxAA'], ['Se feliz, hazlo por mi', 'cXQvs-dJzi0'], ['Un mundo por conquistar', '5bEIWmDY4YE'], ['Boulevard', 'gcedUIwz5iA'], ['El favor', 'gAH_hP4lHio'], ['Hoy, mañana y siempre (en vivo)', 'S0QeCidi7_c']] as $n => [$t, $y]) $i->execute([$t, $y, "img/v-$y.jpg", $n + 1]);
+    if (!$db->query("SELECT valor FROM ajustes WHERE clave='foto' AND valor<>''")->fetchColumn())
+        $db->exec("REPLACE INTO ajustes(clave,valor) VALUES('foto','img/pedrixx-alto.jpg'),('foto_ancha','img/pedrixx-ancho.jpg')");
+}

@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $ok = $_SESSION['ok'] ?? ''; unset($_SESSION['ok']);
-$clave = ajuste('clave'); $dentro = es_admin();
+$clave = ajuste('clave'); $dentro = es_admin(); $nuevos = $dentro ? (int) q('SELECT COUNT(*) FROM mensajes WHERE leido=0')->fetchColumn() : 0;
 $p = $dentro ? (string) ($_GET['p'] ?? 'inicio') : ($clave === '' ? 'instalar' : 'entrar');
 if ($p === 'instalar' && !is_file($f = datos() . '/codigo-instalacion.txt')) {
     file_put_contents($f, strtoupper(implode('-', str_split(bin2hex(random_bytes(8)), 4))) . "\n");
@@ -59,7 +59,7 @@ function vista(string $f): string { return $f ? '<img class="vista" alt="Imagen 
 <?php exit; endif ?>
 <link rel="stylesheet" href="panel.css?v=<?= filemtime(__DIR__ . '/panel.css') ?>"></head><body>
 <header><?= $dentro ? '<a class="logo" href="./">Pedrixx</a>' : '<b class="logo">Pedrixx</b>' ?><?php if ($dentro): ?>
-<nav aria-label="Panel"><?php foreach (['inicio' => 'Inicio', 'canciones' => 'Canciones', 'discos' => 'Discos', 'historias' => 'Historias', 'fans' => 'Fans', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
+<nav aria-label="Panel"><?php foreach (['inicio' => 'Inicio', 'canciones' => 'Canciones', 'discos' => 'Discos', 'historias' => 'Historias', 'videos' => 'Videos', 'fechas' => 'Fechas', 'mensajes' => 'Mensajes', 'fans' => 'Fans', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?><?= $k === 'mensajes' && $nuevos ? ' <b class="globo">' . $nuevos . '<span class="nv"> sin leer</span></b>' : '' ?></a><?php endforeach ?></nav>
 <div class="fila"><a href="../" target="_blank" rel="noopener">Ver sitio</a><?= boton('salir', 0, 'Salir') ?></div><?php endif ?></header>
 <main>
 <p class="aviso mal" id="error" role="alert"<?= isset($error) ? '' : ' hidden' ?>><?= e($error ?? '') ?></p>
@@ -79,6 +79,7 @@ $n = fila("SELECT COUNT(*) AS c,SUM(audio='') AS a,SUM(audio<>'' AND letra='') A
 $fans = (int) q('SELECT COUNT(*) FROM fans WHERE confirmado>0')->fetchColumn(); $h = fila('SELECT COUNT(*) AS n,COALESCE(SUM(vistas),0) AS v FROM historias');
 $cu = fn(int $n, string $u, string $v): string => $n . ' ' . ($n === 1 ? $u : $v);
 $falta = [];
+if ($nuevos) $falta[] = ['?p=mensajes', 'Contesta tus mensajes', $cu($nuevos, 'mensaje sin leer', 'mensajes sin leer')];
 if ($x = count(sin_avisar()) and $fans) $falta[] = ['?p=fans', 'Avisa a tus fans', $cu($x, 'canción nueva sin anunciar', 'canciones nuevas sin anunciar')];
 if ($x = (int) $n['a']) $falta[] = ['?p=varias', 'Sube los MP3 que faltan', $cu($x, 'canción sin audio', 'canciones sin audio')];
 if ($x = (int) $n['l']) $falta[] = ['?p=canciones', 'Agrega las letras que faltan', $cu($x, 'canción sin letra', 'canciones sin letra')];
@@ -153,8 +154,10 @@ elseif ($p === 'perfil'): ?>
 <h1>Mis datos</h1>
 <form method="post" action="./" enctype="multipart/form-data" class="ficha" data-subida><?= csrf() ?><input type="hidden" name="accion" value="perfil">
 <label for="intro">Texto de la portada</label><textarea id="intro" name="intro" rows="3" maxlength="400"><?= e(ajuste('intro')) ?></textarea>
-<label for="foto">Tu foto</label><?= vista(ajuste('foto')) ?><input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
+<label for="foto">Tu foto vertical (para celular)</label><?= vista(ajuste('foto')) ?><input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
 <?php if (ajuste('foto')): ?><label class="op"><input type="checkbox" name="quitar_foto"> Quitar la foto</label><?php endif ?>
+<label for="foto_ancha">Tu foto horizontal (para computadora)</label><?= vista(ajuste('foto_ancha')) ?><input id="foto_ancha" name="foto_ancha" type="file" accept="image/jpeg,image/png,image/webp">
+<?php if (ajuste('foto_ancha')): ?><label class="op"><input type="checkbox" name="quitar_foto_ancha"> Quitar la foto horizontal</label><?php else: ?><small>Si no hay, se usa la vertical.</small><?php endif ?>
 <label for="bio">Tu historia</label><textarea id="bio" name="bio" rows="8" maxlength="4000"><?= e(ajuste('bio')) ?></textarea>
 <label for="frase">Tu frase</label><textarea id="frase" name="frase" rows="2" maxlength="300"><?= e(ajuste('frase')) ?></textarea>
 <?php foreach (REDES as $k => $t) echo campo($k, 'Enlace de ' . $t, ajuste($k), 'inputmode="url"') ?>
@@ -194,6 +197,50 @@ $tope = (int) ini_get('upload_max_filesize'); ?>
 <?php foreach ($hs as $h): $falta = max(1, (int) ceil(($h['creado'] + DIA - time()) / 3600)); ?><li><?= $h['tipo'] === 'foto' ? '<img alt="" src="../historia.php?id=' . $h['id'] . '">' : '<i class="f' . $h['fondo'] . '"></i>' ?>
 <div class="archivo"><b><?= e($h['texto'] !== '' ? mb_strimwidth($h['texto'], 0, 70, '…') : ($h['tipo'] === 'foto' ? 'Foto' : 'Video')) ?></b><small><?= $h['vistas'] ?> <?= $h['vistas'] === 1 ? 'vista' : 'vistas' ?> · Quedan <?= $falta ?> h<?= $h['cancion'] ? ' · ' . e($h['cancion']) : '' ?></small></div>
 <?= boton('borrar_historia', (int) $h['id'], 'Borrar', '', 'mini peligro') ?></li><?php endforeach ?></ul><?php endif ?>
+
+<?php elseif ($p === 'videos'): ?>
+<div class="titulo"><h1>Videos</h1><a class="btn" href="?p=video">Agregar video</a></div>
+<?php if (!$vs = filas('SELECT * FROM videos ORDER BY orden,id')): ?><p>El apartado aparece en tu sitio cuando agregues el primero.</p><?php else: ?><p>El primero de la lista sale en grande.</p><ul class="lista">
+<?php foreach ($vs as $v): ?><li id="v<?= $v['id'] ?>"><?= $v['portada'] ? '<img alt="" src="../' . e(imagen($v['portada'])) . '">' : '<i></i>' ?><a href="?p=video&amp;id=<?= $v['id'] ?>"><b><?= e($v['titulo']) ?></b><small><?= $v['archivo'] ? 'Se ve en tu sitio' : 'Abre YouTube' ?><?= $v['visible'] ? '' : ' · Oculto' ?></small></a>
+<span class="fila"><?= flechas('mover_video', $v['id'], $v['titulo']) ?></span></li><?php endforeach ?></ul><?php endif ?>
+
+<?php elseif ($p === 'video'):
+$v = fila('SELECT * FROM videos WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id' => 0, 'titulo' => '', 'youtube' => '', 'archivo' => '', 'portada' => '', 'visible' => 1]; ?>
+<h1><?= $v['id'] ? 'Editar video' : 'Agregar video' ?></h1>
+<form method="post" action="./" enctype="multipart/form-data" class="ficha" data-subida><?= csrf() ?><input type="hidden" name="accion" value="video"><input type="hidden" name="id" value="<?= (int) $v['id'] ?>">
+<?= campo('enlace', 'Enlace de YouTube', $v['youtube'] ? 'https://www.youtube.com/watch?v=' . $v['youtube'] : '', 'inputmode="url"') ?><small>Con el enlace basta: el título y la portada se ponen solos.</small>
+<label for="archivo">O sube el video, para que se vea en tu sitio<?= $v['archivo'] ? ' (elige otro para cambiarlo)' : '' ?></label><?php if ($v['archivo']): ?><video class="vista" controls preload="metadata" src="../video.php?id=<?= (int) $v['id'] ?>"></video><?php endif ?><input id="archivo" name="archivo" type="file" accept="video/mp4,video/quicktime,video/webm"><small>Máximo <?= (int) ini_get('upload_max_filesize') ?> MB.</small>
+<?= campo('titulo', 'Título', $v['titulo'], 'maxlength="200"') ?>
+<label for="portada">Portada (opcional)</label><?= vista($v['portada']) ?><input id="portada" name="portada" type="file" accept="image/jpeg,image/png,image/webp">
+<label class="op"><input type="checkbox" name="visible"<?= $v['visible'] ? ' checked' : '' ?>> Mostrar en el sitio</label>
+<progress max="100" value="0" hidden aria-label="Subida"></progress>
+<div class="fila"><button>Guardar video</button><a href="?p=videos">Cancelar</a></div></form>
+<?= $v['id'] ? boton('borrar_video', (int) $v['id'], 'Borrar video', '', 'mini peligro') : '' ?>
+
+<?php elseif ($p === 'fechas'): $prox = array_column(proximas(), 'id'); $fs = filas('SELECT * FROM fechas ORDER BY dia,hora'); ?>
+<div class="titulo"><h1>Fechas</h1><a class="btn" href="?p=fecha">Agregar fecha</a></div>
+<p>Las que ya pasaron se quitan solas del sitio.<?= $prox ? '' : ' El apartado aparece cuando agregues la próxima.' ?></p>
+<?php if ($fs): ?><ul class="lista"><?php foreach ($fs as $f): ?><li><a href="?p=fecha&amp;id=<?= $f['id'] ?>"><b><?= e(fecha_larga($f['dia']) . ', ' . $f['ciudad']) ?></b><small><?= e(implode(' · ', array_filter([$f['lugar'], $f['hora'], $f['agotado'] ? 'Agotado' : '', in_array($f['id'], $prox) ? '' : 'Ya pasó']))) ?></small></a></li><?php endforeach ?></ul><?php endif ?>
+
+<?php elseif ($p === 'fecha'):
+$f = fila('SELECT * FROM fechas WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id' => 0, 'dia' => '', 'hora' => '', 'ciudad' => '', 'lugar' => '', 'enlace' => '', 'agotado' => 0]; ?>
+<h1><?= $f['id'] ? 'Editar fecha' : 'Agregar fecha' ?></h1>
+<form method="post" action="./" class="ficha" data-subida><?= csrf() ?><input type="hidden" name="accion" value="fecha"><input type="hidden" name="id" value="<?= (int) $f['id'] ?>">
+<?= campo('dia', 'Día', $f['dia'], 'type="date" required') . campo('hora', 'Hora (opcional)', $f['hora'], 'type="time"') . campo('ciudad', 'Ciudad', $f['ciudad'], 'required maxlength="100"') . campo('lugar', 'Lugar (opcional)', $f['lugar'], 'maxlength="150"') . campo('enlace', 'Enlace de boletos (opcional)', $f['enlace'], 'inputmode="url"') ?>
+<label class="op"><input type="checkbox" name="agotado"<?= $f['agotado'] ? ' checked' : '' ?>> Boletos agotados</label>
+<progress max="100" value="0" hidden aria-label="Guardado"></progress>
+<div class="fila"><button>Guardar fecha</button><a href="?p=fechas">Cancelar</a></div></form>
+<?= $f['id'] ? boton('borrar_fecha', (int) $f['id'], 'Borrar fecha', '', 'mini peligro') : '' ?>
+
+<?php elseif ($p === 'mensajes'): $on = ajuste('sin_contratar') === ''; $ms = filas('SELECT * FROM mensajes ORDER BY creado DESC,id DESC'); ?>
+<h1>Mensajes</h1>
+<p><?= $on ? 'Llegan desde el apartado Contrataciones de tu sitio.' : 'El formulario está oculto, así que no llegan mensajes nuevos.' ?><?= $on && ($cta = cuenta_correo()) ? ' También te llega un aviso a ' . e(ajuste('correo') ?: $cta['de']) . '.' : '' ?></p>
+<?php if (!$ms): ?><p>Todavía no hay mensajes.</p><?php endif; foreach ($ms as $m): ?>
+<article class="mensaje<?= $m['leido'] ? '' : ' nuevo' ?>" id="m<?= $m['id'] ?>"><h2><?= e($m['nombre']) ?></h2><small><?= e($m['motivo']) ?> · <?= date('d/m/Y', $m['creado']) ?><?= $m['leido'] ? '' : ' · Sin leer' ?></small>
+<p><?= nl2br(e($m['texto'])) ?></p>
+<small><?= e(implode(' · ', array_filter([$m['correo'], $m['telefono'], $m['fecha'] ? 'Evento: ' . fecha_larga($m['fecha']) : '', $m['ciudad']]))) ?></small>
+<div class="fila"><a class="btn" href="mailto:<?= e($m['correo']) ?>?subject=<?= rawurlencode('Re: ' . $m['motivo'] . ' con Pedrixx') ?>">Contestar</a><?= boton('leido', (int) $m['id'], $m['leido'] ? 'Marcar sin leer' : 'Marcar leído') . boton('borrar_mensaje', (int) $m['id'], 'Borrar', '', 'mini peligro') ?></div></article><?php endforeach ?>
+<h2>Formulario</h2><?= boton('contratar', 0, $on ? 'Ocultar del sitio' : 'Mostrar en el sitio') ?>
 
 <?php elseif ($p === 'fans'): $cta = cuenta_correo(); $pen = pendientes(); $sin = sin_avisar();
 $fans = filas('SELECT * FROM fans ORDER BY creado DESC'); $van = count(array_filter($fans, fn($f) => $f['confirmado'])); ?>

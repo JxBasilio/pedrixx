@@ -265,3 +265,5 @@ if (saludo) {
   son.onended = parar;
 }
 }
+// En celular el menú se desliza: deja a la vista la página actual
+{ const n = document.querySelector('header nav'), a = n?.querySelector('[aria-current]'); if (a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2; }

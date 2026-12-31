@@ -67,3 +67,8 @@ a.logo{text-decoration:none}
 .tapa:hover :is(img,i){transform:rotate(-2deg) scale(1.03)}.tapa[aria-expanded=true]{background:var(--luz);color:#4d0a07}
 @media(max-width:480px){.hero .acts{display:grid}.tapas{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.tapa :is(img,i){transition:none}}
+.nv{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.globo{position:relative;min-width:24px;margin-left:6px;padding:1px 7px;font-size:14px;text-align:center;background:var(--luz);color:#4d0a07;border-radius:12px}
+.mensaje{padding:18px 0;border-bottom:1px solid #ffffff26}.mensaje h2{margin:0}.mensaje p{margin:10px 0;overflow-wrap:anywhere}.mensaje .fila{flex-wrap:wrap;margin-top:14px}.mensaje.nuevo{padding-left:16px;box-shadow:inset 4px 0 0 #ff7a55}
+video.vista{width:100%;max-width:420px}
+@media(max-width:760px){header nav{flex:1 0 100%;order:3;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:0 max(4vw,16px)}header>.fila{margin-left:auto}}

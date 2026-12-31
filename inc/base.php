@@ -7,6 +7,8 @@ const SOCIALES = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'tiktok'
 const MUSICA = ['spotify' => 'Spotify', 'apple' => 'Apple Music', 'deezer' => 'Deezer', 'amazon' => 'Amazon Music'];
 const REDES = SOCIALES + MUSICA;
 const DIA = 86400; // lo que dura una historia
+const MOTIVOS = ['Show o evento', 'Colaboración', 'Prensa', 'Otro'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const FONDOS = ['Tormenta', 'Azul', 'Noche', 'Fuego', 'Claro'];
 /** Condición para canciones que cualquiera puede oír (c: canciones, d: discos). */
 const CANCION_PUBLICA = "c.visible=1 AND c.audio<>'' AND COALESCE(d.visible,1)=1";
@@ -26,7 +28,7 @@ function datos(): string {
     foreach ([getenv('PEDRIXX_DATOS') ?: $fuera, $raiz . '/datos'] as $d) {
         if ((is_dir($d) || @mkdir($d, 0700, true)) && is_writable($d)) {
             if (!is_file("$d/.htaccess")) file_put_contents("$d/.htaccess", "Require all denied\n");
-            foreach (['audio', 'img', 'historias'] as $s) if (!is_dir("$d/$s")) mkdir("$d/$s", 0700);
+            foreach (['audio', 'img', 'historias', 'videos'] as $s) if (!is_dir("$d/$s")) mkdir("$d/$s", 0700);
             return $dir = $d;
         }
     }
@@ -39,7 +41,7 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 7) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 8) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
@@ -64,7 +66,13 @@ function db(): PDO {
             $u = $db->prepare("UPDATE canciones SET letra=? WHERE id=? AND titulo=? AND letra=''");
             foreach (json_decode((string) file_get_contents(__DIR__ . '/letras.json'), true) ?: [] as $c) $u->execute([$c['letra'], $c['id'], $c['titulo']]);
         }
-        $db->exec('PRAGMA user_version=7');
+        if ($v < 8) {
+            $db->exec("CREATE TABLE videos(id INTEGER PRIMARY KEY, titulo TEXT NOT NULL, youtube TEXT NOT NULL DEFAULT '', archivo TEXT NOT NULL DEFAULT '', portada TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1, orden INTEGER NOT NULL DEFAULT 0)");
+            $db->exec("CREATE TABLE fechas(id INTEGER PRIMARY KEY, dia TEXT NOT NULL, hora TEXT NOT NULL DEFAULT '', ciudad TEXT NOT NULL, lugar TEXT NOT NULL DEFAULT '', enlace TEXT NOT NULL DEFAULT '', agotado INTEGER NOT NULL DEFAULT 0)");
+            $db->exec("CREATE TABLE mensajes(id INTEGER PRIMARY KEY, motivo TEXT NOT NULL, nombre TEXT NOT NULL, correo TEXT NOT NULL, telefono TEXT NOT NULL DEFAULT '', fecha TEXT NOT NULL DEFAULT '', ciudad TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL, creado INTEGER NOT NULL, leido INTEGER NOT NULL DEFAULT 0)");
+            agregar_videos($db);
+        }
+        $db->exec('PRAGMA user_version=8');
         $db->exec('COMMIT');
     }
     return $db;
@@ -84,6 +92,10 @@ function imagen(?string $f): string {
     if (!$f) return '';
     return str_starts_with($f, 'img/') ? $f : 'imagen.php?f=' . rawurlencode($f);
 }
+function fecha_valida(string $f): bool { return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $f, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]); }
+function fecha_larga(string $f): string { [$a, $m, $d] = array_map('intval', explode('-', $f)); return "$d de " . MESES[$m - 1] . " de $a"; }
+/** Fechas de hoy en adelante, según la hora del centro de México. */
+function proximas(): array { return filas('SELECT * FROM fechas WHERE dia>=? ORDER BY dia,hora', [(new DateTime('now', new DateTimeZone('America/Mexico_City')))->format('Y-m-d')]); }
 function tiempo(int $s): string { return $s > 0 ? sprintf('%d:%02d', intdiv($s, 60), $s % 60) : ''; }
 
 /** Letra guardada como "[mm:ss.cc] línea" o texto simple. Devuelve [[segundos|null, texto], ...]. */

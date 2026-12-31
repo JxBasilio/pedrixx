@@ -9,6 +9,7 @@ foreach (filas('SELECT * FROM canciones WHERE visible=1 ORDER BY orden,id') as $
 }
 limpiar_historias();
 $hoy = filas("SELECT h.*,CASE WHEN COALESCE(d.visible,1)=1 THEN c.titulo END AS cancion,c.portada,d.titulo AS disco,d.portada AS tapa FROM historias h LEFT JOIN canciones c ON c.id=h.cancion_id AND c.visible=1 AND c.audio<>'' LEFT JOIN discos d ON d.id=c.disco_id ORDER BY h.creado,h.id");
+$videos = filas('SELECT * FROM videos WHERE visible=1 ORDER BY orden,id'); $fechas = proximas(); $contratar = ajuste('sin_contratar') === '';
 $registro = ajuste('envio_de') !== '' && ajuste('envio_clave') !== '';
 $top = $discos[0] ?? null;
 foreach ($discos as $d) if ((string) $d['id'] === ajuste('destacado')) $top = $d;
@@ -137,7 +138,7 @@ saludo(); setInterval(saludo, 15000);
  }
  </script>
  <div class="in">
-  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($hoy): ?><a href="#hoy">Hoy</a><?php endif; if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
+  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($hoy): ?><a href="#hoy">Hoy</a><?php endif; if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($videos): ?><a href="#videos">Videos</a><?php endif; if ($bio): ?><a href="#historia">Historia</a><?php endif; if ($fechas): ?><a href="#fechas">Fechas</a><?php endif; if ($contratar): ?><a href="#contratar">Contratar</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
   <div class="first" id="inicio">
    <h1>Pedrixx</h1>
    <div class="pie">
@@ -187,10 +188,39 @@ saludo(); setInterval(saludo, 15000);
  </div></section>
 <?php endif ?>
 </div>
-<?php if ($bio || $foto): ?>
- <section class="band bio" id="historia"><div class="in <?= $bio && $foto ? 'duo' : 'solo' ?>">
-  <?php if ($foto): ?><img src="<?= e(imagen($foto)) ?>" width="480" height="480" loading="lazy" alt="Pedrixx"><?php endif ?>
-  <div><h2>Historia</h2><p><?= e($bio) ?></p></div></div></section>
+<?php if ($videos): ?>
+ <section class="band videos" id="videos"><div class="in"><h2>Videos</h2>
+  <ul class="vids"><?php foreach ($videos as $v): $cu = '<span class="cuadro">' . ($v['portada'] ? '<img src="' . e(imagen($v['portada'])) . '" width="1280" height="720" loading="lazy" alt="">' : ($v['archivo'] ? '<video src="video.php?id=' . $v['id'] . '#t=0.5" muted playsinline preload="metadata" tabindex="-1"></video>' : '')) . '</span><b>' . e($v['titulo']) . '</b>' ?>
+
+   <li><?php if ($v['archivo']): ?><button type="button" data-video="video.php?id=<?= $v['id'] ?>" data-titulo="<?= e($v['titulo']) ?>"><?= $cu ?></button><?php else: ?><a href="https://www.youtube.com/watch?v=<?= e($v['youtube']) ?>" target="_blank" rel="noopener"><?= $cu ?></a><?php endif ?></li><?php endforeach ?>
+
+  </ul><?php if (ajuste('youtube')): ?><div class="acts"><a class="btn line" href="<?= e(ajuste('youtube')) ?>" target="_blank" rel="noopener">Ver todos sus videos</a></div><?php endif ?></div></section>
+<?php endif; if ($foto): $ancha = ajuste('foto_ancha') ?: $foto ?>
+ <section class="retrato<?= $bio ? ' con' : '' ?>" id="historia"><picture><source media="(min-width:761px)" srcset="<?= e(imagen($ancha)) ?>"><img src="<?= e(imagen($foto)) ?>" width="899" height="1599" loading="lazy" alt="Pedrixx"></picture><i class="luz" aria-hidden="true"></i>
+  <div class="in"><div><h2><?= $bio ? 'Historia' : 'Pedrixx' ?></h2><?php if ($bio): ?><p><?= e($bio) ?></p><?php endif ?></div></div></section>
+<?php elseif ($bio): ?>
+ <section class="band bio" id="historia"><div class="in solo"><div><h2>Historia</h2><p><?= e($bio) ?></p></div></div></section>
+<?php endif; if ($fechas): ?>
+ <section class="band fechas" id="fechas"><div class="in"><h2>Próximas fechas</h2>
+  <ul><?php foreach ($fechas as $f): [$fa, $fm, $fd] = array_map('intval', explode('-', $f['dia'])) ?>
+
+   <li><time datetime="<?= e($f['dia'] . ($f['hora'] ? 'T' . $f['hora'] : '')) ?>"><b><?= $fd ?></b><?= MESES[$fm - 1] ?><?= $fa !== (int) date('Y') ? " $fa" : '' ?></time><div><h3><?= e($f['ciudad']) ?></h3><p><?= e(implode(', ', array_filter([$f['lugar'], $f['hora'] ? $f['hora'] . ' h' : '']))) ?></p></div><?php if ($f['agotado']): ?><strong>Agotado</strong><?php elseif ($f['enlace']): ?><a class="btn" href="<?= e($f['enlace']) ?>" target="_blank" rel="noopener">Boletos</a><?php endif ?></li><?php endforeach ?>
+
+  </ul></div></section>
+<?php endif; if ($contratar): ?>
+ <section class="band fans contratar" id="contratar"><div class="in duo">
+  <div><h2>Contrataciones</h2><p class="lead">Lleva a Pedrixx a tu evento, propón una colaboración o pide una entrevista.</p></div>
+  <form id="cform" action="contacto.php" method="post">
+   <label for="cmotivo">¿Para qué lo buscas?</label><select id="cmotivo" name="motivo"><?php foreach (MOTIVOS as $m): ?><option><?= $m ?></option><?php endforeach ?></select>
+   <label for="cnombre">Tu nombre</label><input id="cnombre" name="nombre" required maxlength="80" autocomplete="name">
+   <label for="ccorreo">Tu correo</label><input id="ccorreo" name="correo" type="email" required maxlength="200" autocomplete="email">
+   <label for="ctel">Teléfono (opcional)</label><input id="ctel" name="telefono" type="tel" maxlength="30" autocomplete="tel">
+   <div class="par"><div><label for="cfecha">Fecha del evento (opcional)</label><input id="cfecha" name="fecha" type="date"></div><div><label for="cciudad">Ciudad (opcional)</label><input id="cciudad" name="ciudad" maxlength="100"></div></div>
+   <label for="ctexto">Mensaje</label><textarea id="ctexto" name="texto" rows="5" required minlength="10" maxlength="3000"></textarea>
+   <input class="web" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <p class="nota">Tus datos se usan solo para responderte. <a href="legal.php#aviso" target="_blank">Aviso de privacidad</a></p>
+   <button class="btn">Enviar mensaje</button><p id="cestado" role="status"></p>
+  </form></div></section>
 <?php endif ?>
 <?php if ($registro): ?>
  <section class="band fans" id="fans"><div class="in duo">
@@ -258,9 +288,11 @@ saludo(); setInterval(saludo, 15000);
  </div>
 </dialog><?php endif ?>
 
-<script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
+<?php if (array_filter($videos, fn($v) => $v['archivo'] !== '')): ?><dialog class="cine" id="cine" aria-label="Video"><div><b></b><button type="button" class="btn line">Cerrar</button></div><video controls playsinline></video></dialog>
+<?php endif ?><script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
 <script src="fiesta.js?v=<?= filemtime(__DIR__ . '/fiesta.js') ?>"></script>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>
 <script src="historias.js?v=<?= filemtime(__DIR__ . '/historias.js') ?>"></script>
+<script src="escena.js?v=<?= filemtime(__DIR__ . '/escena.js') ?>"></script>
 </body>
 </html>
