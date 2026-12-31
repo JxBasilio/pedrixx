@@ -82,11 +82,12 @@ saludo(); setInterval(saludo, 15000);
   <path d="M548-20 470 120l44 8-86 128 40 10-104 190 62-164-46-8 76-134-44-10 82-160z" fill="#ff9a70" opacity=".5"/>
  </svg>
  <canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
+ <div class="orbita" id="orbita" aria-hidden="true"><?php foreach (array_slice(array_filter($discos, fn($d) => $d['portada'] !== ''), 0, 7) as $d): ?><img src="<?= e(imagen($d['portada'])) ?>" width="480" height="480" alt=""><?php endforeach ?></div>
  <div class="bienv" id="bienv" role="dialog" aria-modal="true" aria-labelledby="bt" hidden>
-  <h2 id="bt"><span>Bienvenidos al mundo de</span> Pedrixx</h2>
+  <h2 id="bt"><span>Bienvenidos al mundo de</span> <b class="nv">Pedrixx</b><b class="letras" id="letras" aria-hidden="true"><i>P</i><i>e</i><i>d</i><i>r</i><i>i</i><i>x</i><i>x</i></b></h2>
   <?php if ($frase): ?><p id="bf">“<?= e($frase) ?>”</p><?php endif ?>
 
-  <button class="btn" type="button" id="entrar">Entrar</button>
+  <div class="acts"><button class="btn" type="button" id="entrar">Entrar con sonido</button><button class="btn line" type="button" id="callado">Entrar en silencio</button></div>
  </div>
  <script>
  { // Bienvenida: una vez por visita. Para volver a verla: ?bienvenida
@@ -98,14 +99,15 @@ saludo(); setInterval(saludo, 15000);
   if (f && bf) bf.textContent = f.textContent;
   r.classList.add('entrada'); b.hidden = false;
   const boton = document.getElementById('entrar'); boton.focus({preventScroll: true, focusVisible: false});
-  const entrar = () => {
+  const entrar = sonido => {
    if (r.classList.contains('entrando')) return;
    try { sessionStorage.setItem(k, '1'); } catch {}
-   r.classList.add('entrando'); dispatchEvent(new Event('entrar'));
+   r.classList.add('entrando'); dispatchEvent(new CustomEvent('entrar', {detail: sonido}));
+   if (sonido) document.querySelector('.play')?.click(); // si ya hay canciones, suena la primera
    setTimeout(() => { r.classList.remove('entrada', 'entrando'); b.hidden = true; const h = document.querySelector('.hero h1'); h.tabIndex = -1; h.focus({preventScroll: true}); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
   };
-  boton.onclick = entrar;
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !b.hidden) entrar(); });
+  boton.onclick = () => entrar(true); document.getElementById('callado').onclick = () => entrar(false);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !b.hidden) entrar(false); });
  }
  }
  </script>

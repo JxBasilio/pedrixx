@@ -23,7 +23,12 @@ void main(){
  float q=length((gl_FragCoord.xy-L*R)/min(R.x,R.y));
  o+=B*(.18+m)*vec3(1.,.42,.28)*exp(-q*2.1);
  gl_FragColor=vec4(o,1.);}`;
-let u = null, W = 0, H = 0, golpe = [.7, .6], brillo = 0, rayos = [], prox = 900, ult = 0, tiempo = 40, prev = 0, id = 0, visible = true, detalle = 1, paso = document.documentElement.classList.contains('entrada') ? 0 : 1, entra = false, suma = 0, cuenta = 0;
+let u = null, W = 0, H = 0, golpe = [.7, .6], brillo = 0, rayos = [], prox = 900, ult = 0, tiempo = 40, prev = 0, id = 0, visible = true, detalle = 1, paso = document.documentElement.classList.contains('entrada') ? 0 : 1, entra = false, mx = 0, my = 0, px = 0, py = 0, succion = 0, reloj = 0, suma = 0, cuenta = 0;
+
+const letras = [...document.querySelectorAll('#letras i')], tapas = [...document.querySelectorAll('#orbita img')];
+// Bienvenida: [milisegundos, letras que enciende ese rayo]
+let guion = paso ? [] : [[700, [0, 1]], [1400, [5, 6]], [2100, [2, 3, 4]]];
+const chispas = Array.from({length: 46}, () => ({a: Math.random() * 6.28, r: Math.random(), v: .05 + Math.random() * .09, s: .8 + Math.random() * 1.8}));
 
 const preparar = () => {
   if (!gl) return false;
@@ -43,7 +48,7 @@ const nubes = () => {
   gl.uniform2f(u.R, nube.width, nube.height);
   // En la bienvenida el remolino va al centro; al entrar, la vista se mete en él y sale en el inicio.
   const x = paso * paso * (3 - 2 * paso), a = W > 760;
-  gl.uniform2f(u.C, .5 + (a ? .19 : .06) * x, .56 + (a ? .06 : .1) * x);
+  gl.uniform2f(u.C, .5 + (a ? .19 : .06) * x + px * .018, .56 + (a ? .06 : .1) * x - py * .018);
   gl.uniform1f(u.Z, 1 + 5 * Math.sin(Math.PI * x) ** 2);
   gl.uniform2f(u.L, ...golpe); gl.uniform1f(u.T, tiempo); gl.uniform1f(u.B, brillo);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -54,7 +59,44 @@ const medir = () => {
   nube.width = W * e; nube.height = H * e; rayo.width = W * d; rayo.height = H * d;
   g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round';
   if (u) { gl.viewport(0, 0, nube.width, nube.height); nubes(); }
+  if (!succion) orbitar();
 };
+// Las portadas giran alrededor del nombre; al entrar, el remolino se las traga.
+const orbitar = () => {
+  if (paso && !entra) return;
+  const alto = W < H, k = succion * succion * (3 - 2 * succion);
+  const lado = Math.max(84, Math.min(170, Math.min(W, H) * .21)), rx = (alto ? W * .33 : W * .41) * (1 - k), ry = (alto ? H * .36 : H * .39) * (1 - k);
+  tapas.forEach((el, i) => {
+    const a = i / tapas.length * 6.283 + tiempo * .2 + k * 4.5, s = Math.sin(a), z = (s + 1) / 2, e = (.66 + z * .34) * (1 - k * .92);
+    const x = W / 2 + Math.cos(a) * rx + px * (10 + z * 26) - lado / 2, y = H * .47 + s * ry + py * (10 + z * 26) - lado / 2;
+    el.style.width = lado + 'px';
+    el.style.transform = `translate(${x}px,${y}px) rotate(${Math.cos(a) * 9 + k * 200}deg) scale(${e})`;
+    // En pantallas verticales se desvanecen al pasar por los lados, donde está el texto.
+    el.style.opacity = alto ? Math.min(1, Math.max(0, (Math.abs(s) - .55) * 5)) : .5 + z * .5;
+  });
+};
+const chispear = dt => {
+  const x = paso * paso * (3 - 2 * paso), a = W > 760, cx = W * (.5 + (a ? .19 : .06) * x), cy = H * (.44 - (a ? .06 : .1) * x), m = Math.max(W, H) * .62;
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ff9a6a';
+  for (const c of chispas) {
+    c.r -= c.v * dt / 1000 * (1 + succion * 9); c.a += dt / 1000 * .32 / (c.r + .16);
+    if (c.r < .05) { c.r = 1; c.a = Math.random() * 6.28; }
+    g.globalAlpha = Math.min(1, (1 - c.r) * 4, (c.r - .05) * 7) * .8;
+    g.beginPath(); g.arc(cx + Math.cos(c.a) * c.r * m, cy + Math.sin(c.a) * c.r * m * .8, c.s, 0, 6.3); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+};
+// Trueno hecho con ruido, sin archivos: un chasquido y un retumbo que se apaga.
+const trueno = () => {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const c = new AC(), n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), t = c.currentTime;
+  for (let i = 0, v = 0; i < n; i++) { v = (v + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = v * 3.5 + (Math.random() * 2 - 1) * .5 * Math.exp(-i / c.sampleRate * 14); }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), v = c.createGain(); s.buffer = b; f.type = 'lowpass';
+  f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(160, t + .9);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(.5, t + .02); v.gain.exponentialRampToValueAtTime(.2, t + .5); v.gain.exponentialRampToValueAtTime(.0001, t + 2.9);
+  s.connect(f).connect(v).connect(c.destination); s.start(); s.onended = () => c.close();
+};
+const encender = ns => ns.forEach(i => letras[i]?.classList.add('on'));
 // Quiebra una línea recta por la mitad varias veces para darle forma de rayo.
 const quebrar = (a, b, f) => {
   let p = [a, b];
@@ -74,7 +116,7 @@ const caer = (x, y, t) => {
     partes.push([quebrar(a, [a[0] + s * l * .8, a[1] + l], l * .3), .42]);
   }
   rayos.push({partes, t}); golpe = [x / W, 1 - y / H]; brillo = 1;
-  (paso ? h1 : document.getElementById('bt')).animate([{textShadow: '0 0 .22em #ff8a5f, .035em .045em 0 #2b0605'}, {textShadow: '0 0 0 #ff8a5f00, .035em .045em 0 #2b0605'}], {duration: 800, easing: 'ease-out'});
+  (paso ? h1 : document.getElementById('letras')).animate([{textShadow: '0 0 .22em #ff8a5f, .035em .045em 0 #2b0605'}, {textShadow: '0 0 0 #ff8a5f00, .035em .045em 0 #2b0605'}], {duration: 800, easing: 'ease-out'});
 };
 const trazar = t => {
   g.clearRect(0, 0, W, H);
@@ -95,13 +137,22 @@ const cuadro = t => {
   // Si el equipo va lento, dibuja las nubes con menos detalle.
   suma += dt;
   if (++cuenta === 45) { if (suma / 45 > 38 && detalle > .5) { detalle *= .75; medir(); } suma = cuenta = 0; }
+  px += (mx - px) * .06; py += (my - py) * .06;
+  if (entra && succion < 1) succion = Math.min(1, succion + dt / 950);
+  if (guion.length && !entra) {
+    reloj += dt; prox = 3500;
+    if (reloj > guion[0][0]) {
+      const ns = guion.shift()[1], b = hero.getBoundingClientRect(), r = letras[ns[Math.floor(ns.length / 2)]].getBoundingClientRect();
+      caer(r.left - b.left + r.width / 2, r.top - b.top + r.height * .35, t); encender(ns);
+    }
+  }
   prox -= dt;
   if (prox < 0 && (!entra || paso === 1)) { caer(W * (.45 + Math.random() * .48), H * (.3 + Math.random() * .22), t); prox = 4500 + Math.random() * 4500; }
-  nubes(); trazar(t);
+  nubes(); trazar(t); chispear(dt); orbitar();
 };
 const decidir = () => {
   cancelAnimationFrame(id); id = 0; prev = 0;
-  if (quieto.matches) { rayos = []; brillo = 0; g.clearRect(0, 0, W, H); nubes(); }
+  if (quieto.matches) { guion = []; encender([0, 1, 2, 3, 4, 5, 6]); orbitar(); rayos = []; brillo = 0; g.clearRect(0, 0, W, H); nubes(); }
   else if (visible && !document.hidden) id = requestAnimationFrame(cuadro);
 };
 if (preparar()) hero.classList.add('viva');
@@ -111,10 +162,13 @@ new IntersectionObserver(e => { visible = e[0].isIntersecting; decidir(); }).obs
 document.addEventListener('visibilitychange', decidir);
 quieto.addEventListener('change', decidir);
 nube.addEventListener('webglcontextlost', () => { u = null; hero.classList.remove('viva'); });
-addEventListener('entrar', () => {
+addEventListener('entrar', ev => {
+  if (ev.detail) trueno();
+  encender([0, 1, 2, 3, 4, 5, 6]);
   if (quieto.matches) { paso = 1; nubes(); return; }
   ult = 0; caer(W / 2, H * .44, performance.now()); entra = true;
 });
+hero.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / W * 2 - 1; my = Math.min(1, e.clientY / H * 2 - 1); } });
 hero.addEventListener('click', e => {
   if (quieto.matches || e.target.closest('a,button')) return;
   const b = hero.getBoundingClientRect(); caer(e.clientX - b.left, Math.max(40, e.clientY - b.top), performance.now());
