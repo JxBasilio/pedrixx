@@ -17,23 +17,5 @@ if ($c['modo'] === 'adelanto' && !($admin && isset($_GET['completa']))) {
     $porSegundo = $c['segundos'] > 0 ? max(0, $total - $id3) / $c['segundos'] : 16000;
     $total = min($total, $id3 + (int) ($porSegundo * SEG_ADELANTO));
 }
-$ini = 0; $fin = $total - 1;
-if (preg_match('/^bytes=(\d*)-(\d*)$/', $_SERVER['HTTP_RANGE'] ?? '', $m) && ($m[1] !== '' || $m[2] !== '')) {
-    if ($m[1] === '') $ini = max(0, $total - (int) $m[2]);
-    else { $ini = (int) $m[1]; if ($m[2] !== '') $fin = min($fin, (int) $m[2]); }
-    if ($ini > $fin) { http_response_code(416); header("Content-Range: bytes */$total"); exit; }
-    http_response_code(206);
-    header("Content-Range: bytes $ini-$fin/$total");
-}
-header('Content-Type: audio/mpeg');
-header('Accept-Ranges: bytes');
-header('Cache-Control: private, no-cache');
-header('Content-Length: ' . ($fin - $ini + 1));
-if ($_SERVER['REQUEST_METHOD'] === 'HEAD') exit;
-while (ob_get_level()) ob_end_clean();
-fseek($h, $ini);
-for ($n = $fin - $ini + 1; $n > 0 && !connection_aborted(); ) {
-    $b = fread($h, min(65536, $n));
-    if ($b === false || $b === '') break;
-    echo $b; flush(); $n -= strlen($b);
-}
+fclose($h);
+enviar_archivo($r, 'audio/mpeg', $total, 'private, no-cache');

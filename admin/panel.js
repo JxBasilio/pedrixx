@@ -109,6 +109,74 @@ if (v) {
   };
 }
 
+// Historias
+const hf = document.getElementById('hform');
+if (hf) {
+  const $ = id => document.getElementById(id), arch = $('archivo'), sel = $('hcancion'), ini = $('hinicio'), m = $('hmuestra'), sonido = new Audio();
+  let foto = null, u = '', fuente = '', alto = 0;
+  // La foto se achica y se vuelve a guardar: carga más rápido y ya no lleva la ubicación donde se tomó.
+  const achicar = async f => {
+    const i = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(i.width, i.height)), l = document.createElement('canvas');
+    l.width = Math.round(i.width * k); l.height = Math.round(i.height * k);
+    const g = l.getContext('2d'); g.fillStyle = '#1a0403'; g.fillRect(0, 0, l.width, l.height); g.drawImage(i, 0, 0, l.width, l.height);
+    return new Promise(r => l.toBlob(r, 'image/jpeg', .86));
+  };
+  const pintar = () => {
+    const txt = hf.elements.clase.value === 'texto', f = arch.files[0];
+    $('hmedio').hidden = txt; $('hfondos').hidden = !txt; arch.required = !txt;
+    m.replaceChildren(); m.className = 'muestra' + (txt ? ' f' + hf.elements.fondo.value : '');
+    if (!txt && u) { const x = document.createElement(f.type.startsWith('video') ? 'video' : 'img'); if (x.tagName === 'VIDEO') { x.muted = x.autoplay = x.loop = x.playsInline = true; } x.src = u; m.append(x); }
+    if ($('texto').value) { const p = document.createElement('p'); p.textContent = $('texto').value; m.append(p); }
+    m.hidden = !m.children.length;
+  };
+  arch.onchange = () => {
+    const f = arch.files[0]; if (u) URL.revokeObjectURL(u); u = f ? URL.createObjectURL(f) : ''; foto = null; error.hidden = true; midiendo = Promise.resolve(); pintar();
+    if (!f) return;
+    if (f.type.startsWith('image')) midiendo = achicar(f).then(b => { foto = b; }, () => { avisar('No se pudo abrir esa foto. Prueba con otra.'); });
+    else { const x = document.createElement('video'); x.preload = 'metadata'; x.onloadedmetadata = () => { if (x.duration > 61) { arch.value = ''; arch.onchange(); avisar('El video dura más de 1 minuto. Recórtalo y elígelo otra vez.'); } }; x.src = u; }
+  };
+  hf.addEventListener('formdata', e => { if (hf.elements.clase.value === 'texto') e.formData.delete('archivo'); else if (foto) e.formData.set('archivo', foto, 'foto.jpg'); });
+  hf.addEventListener('input', pintar);
+  const callar = () => { clearTimeout(alto); sonido.pause(); $('hoir').textContent = 'Oír desde ahí'; };
+  ini.oninput = () => { const s = Number(ini.value); $('hmin').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); callar(); };
+  sel.onchange = () => { callar(); $('hmusica').hidden = sel.value === '0'; ini.max = Math.max(0, Number(sel.selectedOptions[0].dataset.s || 0) - 15); ini.value = 0; ini.oninput(); };
+  $('hoir').onclick = async () => {
+    if (!sonido.paused) return callar();
+    const s = '../audio.php?id=' + sel.value; if (fuente !== s) { sonido.src = fuente = s; }
+    sonido.currentTime = Number(ini.value);
+    try { await sonido.play(); $('hoir').textContent = 'Detener'; alto = setTimeout(callar, 15000); } catch { avisar('No se pudo reproducir la canción.'); }
+  };
+  pintar();
+}
+
+// Avisos a los fans
+const pedir = async d => {
+  const r = await fetch('./', {method: 'POST', body: d, headers: {'X-Requested-With': 'fetch'}}), j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || 'No se pudo. Inténtalo otra vez.');
+  return j;
+};
+document.getElementById('probar')?.addEventListener('click', async e => {
+  const b = e.currentTarget, d = new FormData(document.getElementById('aviso')), s = document.getElementById('pestado');
+  d.set('accion', 'probar_aviso'); b.disabled = true; s.textContent = 'Enviando…'; error.hidden = true;
+  try { s.textContent = (await pedir(d)).dicho; } catch (x) { s.textContent = ''; avisar(x.message); }
+  b.disabled = false;
+});
+const en = document.getElementById('envio');
+if (en) {
+  const total = Number(en.dataset.total), s = document.getElementById('eestado'), b = document.getElementById('eseguir'), barra = en.querySelector('progress');
+  const mandar = async () => {
+    b.hidden = true; error.hidden = true;
+    try {
+      for (let q = total; q > 0;) {
+        const d = new FormData(); d.set('csrf', en.querySelector('[name=csrf]').value); d.set('accion', 'enviar_lote');
+        q = (await pedir(d)).quedan; barra.value = total - q; s.textContent = q ? 'Faltan ' + q + '. No cierres esta página.' : 'Listo, el aviso se envió.';
+      }
+      setTimeout(() => location.assign('./?p=fans'), 1800);
+    } catch (x) { s.textContent = 'El envío se detuvo.'; b.hidden = false; avisar(x.message); }
+  };
+  b.onclick = mandar; mandar();
+}
+
 // Letra: el texto se edita sin ver tiempos; cada línea conserva el suyo si no cambia.
 const ed = document.getElementById('editor');
 if (ed) {

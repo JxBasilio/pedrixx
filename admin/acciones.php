@@ -68,7 +68,22 @@ function mover(string $tabla, array $lista): void {
     db()->commit();
 }
 
-/** Ejecuta la acción y devuelve [mensaje, página de destino]. */
+function guardar_historia(): array {
+    if (!$t = subida('archivo')) throw new Aviso('Elige una foto o un video.');
+    $c = (string) file_get_contents($t, false, null, 0, 12);
+    $ext = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][(@getimagesize($t) ?: [2 => 0])[2]] ?? null;
+    $tipo = $ext ? 'foto' : 'video';
+    if (!$ext) $ext = substr($c, 4, 4) === 'ftyp' && !preg_match('/^(hei|hev|mif|avi)/', substr($c, 8, 4)) ? 'mp4' : (str_starts_with($c, "\x1A\x45\xDF\xA3") ? 'webm' : null);
+    if (!$ext) throw new Aviso('Usa una foto JPG, PNG o WebP, o un video MP4, MOV o WebM.');
+    $n = bin2hex(random_bytes(16)) . ".$ext";
+    if (!move_uploaded_file($t, datos() . "/historias/$n")) throw new Aviso('No se pudo guardar la historia.');
+    return [$tipo, $n];
+}
+/** Canciones publicadas que todavía no se anuncian a los fans. */
+function sin_avisar(): array { return filas('SELECT c.id,c.titulo,d.titulo AS disco FROM canciones c LEFT JOIN discos d ON d.id=c.disco_id WHERE c.avisada=0 AND ' . CANCION_PUBLICA . ' ORDER BY d.orden,c.orden,c.id'); }
+function pendientes(): ?array { return fila('SELECT envio_id, COUNT(*) AS n FROM cola WHERE estado=0 GROUP BY envio_id ORDER BY envio_id LIMIT 1'); }
+
+/** Ejecuta la acción y devuelve [mensaje, página de destino, datos extra]. */
 function ejecutar(string $accion): array {
     if ($accion === 'instalar') {
         if (ajuste('clave') !== '') throw new Aviso('El panel ya está configurado.');
@@ -152,6 +167,74 @@ function ejecutar(string $accion): array {
             if (isset($_POST['quitar_foto'])) { borrar_imagen($v['foto']); $v['foto'] = ''; }
             foreach ($v as $k => $x) guardar_ajuste($k, $x);
             return ['Tus datos se guardaron.', '?p=perfil'];
+        case 'historia':
+            limpiar_historias();
+            $tx = texto('texto', 220); $tipo = 'texto'; $arch = '';
+            $s = (int) ($_POST['cancion'] ?? 0) ?: null;
+            if ($s && !($c = fila('SELECT c.segundos,c.modo FROM canciones c LEFT JOIN discos d ON d.id=c.disco_id WHERE c.id=? AND ' . CANCION_PUBLICA, [$s]))) throw new Aviso('Esa canción no está publicada.');
+            if (($_POST['clase'] ?? '') === 'texto') { if ($tx === '') throw new Aviso('Escribe el texto de tu historia.'); }
+            else [$tipo, $arch] = guardar_historia();
+            $ini = $s ? min(max(0, (int) ($_POST['inicio'] ?? 0)), max(0, ($c['modo'] === 'adelanto' ? SEG_ADELANTO : (int) $c['segundos']) - 15)) : 0;
+            q('INSERT INTO historias(tipo,archivo,texto,fondo,cancion_id,inicio,creado) VALUES(?,?,?,?,?,?,?)', [$tipo, $arch, $tx, min(count(FONDOS) - 1, max(0, (int) ($_POST['fondo'] ?? 0))), $s, $ini, time()]);
+            return ['Tu historia ya está en el sitio. Se quita sola en 24 horas.', '?p=historias'];
+        case 'borrar_historia':
+            if ($h = fila('SELECT * FROM historias WHERE id=?', [$id])) { q('DELETE FROM historias WHERE id=?', [$id]); if ($h['archivo']) @unlink(datos() . '/historias/' . $h['archivo']); }
+            return ['Historia borrada.', '?p=historias'];
+        case 'correo_envio':
+            $v = ['de' => texto('envio_de'), 'clave' => (string) ($_POST['envio_clave'] ?? '') ?: ajuste('envio_clave'), 'servidor' => strtolower(texto('envio_servidor', 120)) ?: 'smtp.hostinger.com', 'puerto' => (int) ($_POST['envio_puerto'] ?? 465)];
+            if (!filter_var($v['de'], FILTER_VALIDATE_EMAIL)) throw new Aviso('El correo no es válido.');
+            if ($v['clave'] === '') throw new Aviso('Escribe la contraseña de ese correo.');
+            if (!preg_match('/^[a-z0-9.-]+$/', $v['servidor']) || $v['puerto'] < 1 || $v['puerto'] > 65535) throw new Aviso('Revisa el servidor y el puerto.');
+            try { new Correo($v); } catch (FalloCorreo $x) { throw new Aviso($x->getMessage()); }
+            foreach ($v as $k => $x) guardar_ajuste("envio_$k", (string) $x);
+            return ['El correo funciona. El registro de fans ya aparece en tu sitio.', '?p=fans'];
+        case 'quitar_correo':
+            foreach (['de', 'clave', 'servidor', 'puerto'] as $k) guardar_ajuste("envio_$k", '');
+            return ['Se quitó el correo. El registro de fans ya no aparece en tu sitio.', '?p=fans'];
+        case 'borrar_fan':
+            q('DELETE FROM cola WHERE fan_id=?', [$id]); q('DELETE FROM fans WHERE id=?', [$id]);
+            return ['Se quitó de la lista.', '?p=fans'];
+        case 'avisar': case 'probar_aviso':
+            $ids = array_values(array_intersect(array_column(sin_avisar(), 'id'), array_map('intval', array_filter((array) ($_POST['canciones'] ?? []), 'is_scalar'))));
+            if (!$ids) throw new Aviso('Elige al menos una canción.');
+            $m = texto('mensaje', 600);
+            if ($accion === 'probar_aviso') {
+                try { [$a, $h, $t] = aviso_canciones($ids, $m, 'prueba'); (new Correo())->enviar(ajuste('envio_de'), "Prueba: $a", $h, $t); } catch (FalloCorreo $x) { throw new Aviso($x->getMessage()); }
+                return ['', '', ['dicho' => 'Prueba enviada a ' . ajuste('envio_de') . '.']];
+            }
+            if (!cuenta_correo()) throw new Aviso('Primero configura el correo.');
+            if (pendientes()) throw new Aviso('Todavía hay un aviso enviándose. Termínalo primero.');
+            db()->beginTransaction();
+            q('INSERT INTO envios(canciones,mensaje,creado) VALUES(?,?,?)', [json_encode($ids), $m, time()]);
+            $n = q('INSERT INTO cola(envio_id,fan_id) SELECT ?,id FROM fans WHERE confirmado>0', [(int) db()->lastInsertId()])->rowCount();
+            if (!$n) { db()->rollBack(); throw new Aviso('Todavía no hay fans confirmados.'); }
+            foreach ($ids as $i) q('UPDATE canciones SET avisada=1 WHERE id=?', [$i]);
+            db()->commit();
+            return ['', '?p=fans'];
+        case 'marcar_avisadas':
+            foreach (sin_avisar() as $c) q('UPDATE canciones SET avisada=1 WHERE id=?', [$c['id']]);
+            return ['Listo. No se avisará de esas canciones.', '?p=fans'];
+        case 'enviar_lote':
+            // Manda pocos por vez; el panel repite hasta terminar. El candado evita correos dobles con dos pestañas abiertas.
+            $candado = fopen(datos() . '/envio.lock', 'c');
+            if (!flock($candado, LOCK_EX | LOCK_NB)) throw new Aviso('El aviso ya se está enviando en otra ventana.');
+            session_write_close();
+            if ($p = pendientes()) {
+                $e = fila('SELECT * FROM envios WHERE id=?', [$p['envio_id']]);
+                try {
+                    $correo = new Correo();
+                    foreach (filas('SELECT f.* FROM cola k JOIN fans f ON f.id=k.fan_id WHERE k.envio_id=? AND k.estado=0 LIMIT 8', [$e['id']]) as $f) {
+                        $est = fn(int $n) => q('UPDATE cola SET estado=? WHERE envio_id=? AND fan_id=?', [$n, $e['id'], $f['id']]);
+                        $est(3);
+                        try { $est($correo->enviar($f['correo'], ...aviso_canciones(json_decode($e['canciones'], true), $e['mensaje'], $f['token'])) ? 1 : 2); }
+                        catch (FalloCorreo $x) { $est(0); throw $x; }
+                    }
+                } catch (FalloCorreo $x) { throw new Aviso($x->getMessage() . ' Los que faltan quedaron guardados: puedes continuar más tarde.'); }
+            }
+            return ['', '', ['quedan' => (int) (pendientes()['n'] ?? 0)]];
+        case 'cancelar_envio':
+            q('DELETE FROM cola WHERE estado=0');
+            return ['Se canceló lo que faltaba por enviar.', '?p=fans'];
         case 'clave':
             frenar_intentos();
             if (!password_verify((string) ($_POST['actual'] ?? ''), ajuste('clave'))) throw new Aviso('La contraseña actual no es correcta.');

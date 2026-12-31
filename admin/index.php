@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../inc/base.php';
+require __DIR__ . '/../inc/correo.php';
 require __DIR__ . '/acciones.php';
 header('Cache-Control: no-store');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
@@ -12,9 +13,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new Aviso('El archivo pesa más de lo que permite el servidor (' . ini_get('post_max_size') . ').');
         if (!hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) throw new Aviso('La página caducó. Recárgala e inténtalo otra vez.');
-        [$ok, $ir] = ejecutar((string) ($_POST['accion'] ?? ''));
+        [$ok, $ir, $mas] = ejecutar((string) ($_POST['accion'] ?? '')) + [2 => []];
         if ($ok && !isset($_POST['lote'])) $_SESSION['ok'] = $ok;
-        if ($ajax) { header('Content-Type: application/json'); echo json_encode(['ir' => $ir]); exit; }
+        if ($ajax) { header('Content-Type: application/json'); echo json_encode(['ir' => $ir] + $mas); exit; }
         header('Location: ./' . $ir, true, 303); exit;
     } catch (Aviso $x) {
         if ($ajax) { http_response_code(422); header('Content-Type: application/json'); echo json_encode(['error' => $x->getMessage()]); exit; }
@@ -46,7 +47,7 @@ function vista(string $f): string { return $f ? '<img class="vista" alt="Imagen 
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="panel.css?v=<?= filemtime(__DIR__ . '/panel.css') ?>"></head><body>
 <header><b class="logo">Pedrixx</b><?php if ($dentro): ?>
-<nav aria-label="Panel"><?php foreach (['canciones' => 'Canciones', 'discos' => 'Discos', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
+<nav aria-label="Panel"><?php foreach (['canciones' => 'Canciones', 'discos' => 'Discos', 'historias' => 'Historias', 'fans' => 'Fans', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
 <div class="fila"><a href="../" target="_blank" rel="noopener">Ver sitio</a><?= boton('salir', 0, 'Salir') ?></div><?php endif ?></header>
 <main>
 <p class="aviso mal" id="error" role="alert"<?= isset($error) ? '' : ' hidden' ?>><?= e($error ?? '') ?></p>
@@ -148,6 +149,49 @@ $tope = (int) ini_get('upload_max_filesize'); ?>
 <p id="vestado" role="status"></p>
 <div class="fila"><button disabled>Subir canciones</button><a href="?">Volver a canciones</a></div></form>
 
+<?php elseif ($p === 'historias'): limpiar_historias(); ?>
+<h1>Historias</h1>
+<p>Salen al inicio de tu sitio y se quitan solas en 24 horas.</p>
+<form method="post" action="./" enctype="multipart/form-data" class="ficha" id="hform" data-subida><?= csrf() ?><input type="hidden" name="accion" value="historia">
+<fieldset><legend>¿Qué quieres publicar?</legend><div class="fila">
+<label class="op"><input type="radio" name="clase" value="archivo" checked> Foto o video</label>
+<label class="op"><input type="radio" name="clase" value="texto"> Solo texto</label></div></fieldset>
+<div class="ficha junta" id="hmedio"><label for="archivo">Foto o video</label><input id="archivo" name="archivo" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"><small>El video puede durar hasta 1 minuto y pesar hasta <?= (int) ini_get('upload_max_filesize') ?> MB.</small></div>
+<fieldset id="hfondos" hidden><legend>Fondo</legend><div class="fondos"><?php foreach (FONDOS as $i => $n): ?><label class="fondo f<?= $i ?>"><input type="radio" name="fondo" value="<?= $i ?>"<?= $i ? '' : ' checked' ?>> <?= $n ?></label><?php endforeach ?></div></fieldset>
+<label for="texto">Texto</label><textarea id="texto" name="texto" rows="3" maxlength="220"></textarea>
+<label for="hcancion">Música</label><select id="hcancion" name="cancion"><option value="0">Sin música</option><?php foreach (filas('SELECT c.id,c.titulo,c.segundos,c.modo,d.titulo AS disco FROM canciones c LEFT JOIN discos d ON d.id=c.disco_id WHERE ' . CANCION_PUBLICA . ' ORDER BY d.orden,c.orden,c.id') as $c): ?><option value="<?= $c['id'] ?>" data-s="<?= $c['modo'] === 'adelanto' ? SEG_ADELANTO : (int) $c['segundos'] ?>"><?= e($c['titulo'] . ($c['disco'] ? " ({$c['disco']})" : '')) ?></option><?php endforeach ?></select>
+<div class="ficha junta" id="hmusica" hidden><label for="hinicio">Empieza en <output id="hmin">0:00</output></label><input id="hinicio" name="inicio" type="range" min="0" max="0" value="0"><button type="button" class="mini" id="hoir">Oír desde ahí</button><small>Si es un video, su sonido se cambia por la canción.</small></div>
+<div class="muestra" id="hmuestra" hidden></div>
+<progress max="100" value="0" hidden aria-label="Subida"></progress><button>Publicar historia</button></form>
+<?php if ($hs = filas('SELECT h.*,c.titulo AS cancion FROM historias h LEFT JOIN canciones c ON c.id=h.cancion_id ORDER BY h.creado DESC')): ?><h2>En tu sitio ahora</h2><ul class="lista">
+<?php foreach ($hs as $h): $falta = max(1, (int) ceil(($h['creado'] + DIA - time()) / 3600)); ?><li><?= $h['tipo'] === 'foto' ? '<img alt="" src="../historia.php?id=' . $h['id'] . '">' : '<i class="f' . $h['fondo'] . '"></i>' ?>
+<div class="archivo"><b><?= e($h['texto'] !== '' ? mb_strimwidth($h['texto'], 0, 70, '…') : ($h['tipo'] === 'foto' ? 'Foto' : 'Video')) ?></b><small><?= $h['vistas'] ?> <?= $h['vistas'] === 1 ? 'vista' : 'vistas' ?> · Quedan <?= $falta ?> h<?= $h['cancion'] ? ' · ' . e($h['cancion']) : '' ?></small></div>
+<?= boton('borrar_historia', (int) $h['id'], 'Borrar', '', 'mini peligro') ?></li><?php endforeach ?></ul><?php endif ?>
+
+<?php elseif ($p === 'fans'): $cta = cuenta_correo(); $pen = pendientes(); $sin = sin_avisar();
+$fans = filas('SELECT * FROM fans ORDER BY creado DESC'); $van = count(array_filter($fans, fn($f) => $f['confirmado'])); ?>
+<h1>Fans</h1>
+<?php if (!$cta): ?><p>Conecta el correo desde el que vas a escribirles. En cuanto funcione, el registro aparece en tu sitio.</p>
+<?php else: ?><p><b><?= $van ?></b> <?= $van === 1 ? 'fan confirmado' : 'fans confirmados' ?><?= ($x = count($fans) - $van) ? " y $x por confirmar su correo" : '' ?>.</p>
+<?php if ($pen): ?><div class="ficha" id="envio" data-total="<?= $pen['n'] ?>"><?= csrf() ?><h2>Enviando el aviso</h2><p id="eestado" role="status">Faltan <?= $pen['n'] ?>. No cierres esta página.</p><progress max="<?= $pen['n'] ?>" value="0" aria-label="Envío"></progress><button type="button" id="eseguir" hidden>Continuar envío</button></div>
+<?= boton('cancelar_envio', 0, 'Cancelar lo que falta', '', 'mini') ?>
+<?php elseif ($sin): ?><h2>Avisar de canciones nuevas</h2>
+<form method="post" action="./" class="ficha" id="aviso" data-subida><?= csrf() ?><input type="hidden" name="accion" value="avisar">
+<fieldset><legend>Canciones en este correo</legend><?php foreach ($sin as $c): ?><label class="op"><input type="checkbox" name="canciones[]" value="<?= $c['id'] ?>" checked> <?= e($c['titulo'] . ($c['disco'] ? " ({$c['disco']})" : '')) ?></label><?php endforeach ?></fieldset>
+<label for="mensaje">Mensaje (opcional)</label><textarea id="mensaje" name="mensaje" rows="3" maxlength="600"></textarea>
+<progress max="100" value="0" hidden aria-label="Envío"></progress>
+<div class="fila"><button<?= $van ? '' : ' disabled' ?>>Avisar a <?= $van ?> <?= $van === 1 ? 'fan' : 'fans' ?></button><button type="button" class="mini" id="probar">Mandarme una prueba</button></div><p id="pestado" role="status"></p></form>
+<?= boton('marcar_avisadas', 0, 'No avisar de estas canciones', '', 'mini') ?>
+<?php else: ?><p>Cuando publiques una canción nueva, aquí podrás avisarles a todos con un solo correo.</p><?php endif; endif ?>
+<?php if ($fans): ?><h2>Lista</h2><ul class="lista"><?php foreach ($fans as $f): ?><li><div class="archivo"><b><?= e($f['correo']) ?></b><small><?= e(($f['nombre'] ? $f['nombre'] . ' · ' : '') . ($f['confirmado'] ? 'Desde el ' . date('d/m/Y', $f['confirmado']) : 'Sin confirmar')) ?></small></div><?= boton('borrar_fan', (int) $f['id'], 'Quitar', '', 'mini peligro') ?></li><?php endforeach ?></ul><?php endif ?>
+<h2>Correo para enviar</h2>
+<form method="post" action="./" class="ficha" data-subida><?= csrf() ?><input type="hidden" name="accion" value="correo_envio">
+<?= campo('envio_de', 'Correo', ajuste('envio_de'), 'type="email" required autocomplete="off"') ?>
+<label for="envio_clave">Contraseña de ese correo</label><input id="envio_clave" name="envio_clave" type="password" autocomplete="new-password"<?= $cta ? '' : ' required' ?>><small><?= $cta ? 'Déjala vacía para conservar la actual.' : 'Es la del buzón, no la de Hostinger ni la de este panel.' ?></small>
+<details><summary>Si el correo no es de Hostinger</summary><div class="ficha junta"><?= campo('envio_servidor', 'Servidor SMTP', ajuste('envio_servidor') ?: 'smtp.hostinger.com', 'autocapitalize="off"') . campo('envio_puerto', 'Puerto', ajuste('envio_puerto') ?: '465', 'inputmode="numeric"') ?></div></details>
+<progress max="100" value="0" hidden aria-label="Conexión"></progress><button>Comprobar y guardar</button></form>
+<?= $cta ? boton('quitar_correo', 0, 'Quitar este correo', '', 'mini peligro') : '' ?>
+
 <?php elseif ($p === 'clave'): ?>
 <h1>Cambiar contraseña</h1>
 <form method="post" action="./?p=clave" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="clave">
@@ -158,6 +202,7 @@ $tope = (int) ini_get('upload_max_filesize'); ?>
 
 <?php else: ?>
 <div class="titulo"><h1>Canciones</h1><div class="fila"><a href="?p=varias">Subir un disco completo</a><a class="btn" href="?p=cancion">Subir canción</a></div></div>
+<?php if (($n = count(sin_avisar())) && fila('SELECT id FROM fans WHERE confirmado>0 LIMIT 1')): ?><p class="aviso"><?= $n === 1 ? 'Tienes 1 canción nueva sin anunciar.' : "Tienes $n canciones nuevas sin anunciar." ?> <a href="?p=fans">Avisar a tus fans</a></p><?php endif ?>
 <?php foreach ([...filas('SELECT id,titulo FROM discos ORDER BY orden,id'), ['id' => null, 'titulo' => 'Sin disco']] as $d):
 $cs = filas('SELECT * FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$d['id']]); if (!$cs) continue; ?>
 <h2><?= e($d['titulo']) ?></h2><ul class="lista">

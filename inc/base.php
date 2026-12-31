@@ -6,6 +6,10 @@ const SEG_ADELANTO = 30;
 const SOCIALES = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'youtube' => 'YouTube'];
 const MUSICA = ['spotify' => 'Spotify', 'apple' => 'Apple Music', 'deezer' => 'Deezer', 'amazon' => 'Amazon Music'];
 const REDES = SOCIALES + MUSICA;
+const DIA = 86400; // lo que dura una historia
+const FONDOS = ['Tormenta', 'Azul', 'Noche', 'Fuego', 'Claro'];
+/** Condición para canciones que cualquiera puede oír (c: canciones, d: discos). */
+const CANCION_PUBLICA = "c.visible=1 AND c.audio<>'' AND COALESCE(d.visible,1)=1";
 
 ini_set('display_errors', '0');
 header('X-Content-Type-Options: nosniff');
@@ -22,7 +26,7 @@ function datos(): string {
     foreach ([getenv('PEDRIXX_DATOS') ?: $fuera, $raiz . '/datos'] as $d) {
         if ((is_dir($d) || @mkdir($d, 0700, true)) && is_writable($d)) {
             if (!is_file("$d/.htaccess")) file_put_contents("$d/.htaccess", "Require all denied\n");
-            foreach (['audio', 'img'] as $s) if (!is_dir("$d/$s")) mkdir("$d/$s", 0700);
+            foreach (['audio', 'img', 'historias'] as $s) if (!is_dir("$d/$s")) mkdir("$d/$s", 0700);
             return $dir = $d;
         }
     }
@@ -35,7 +39,7 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 5) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 6) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
@@ -47,7 +51,16 @@ function db(): PDO {
             $u = $db->prepare('UPDATE canciones SET letra=? WHERE id=?');
             foreach ($db->query("SELECT id,audio FROM canciones WHERE audio!=''")->fetchAll() as $c) if (($l = letra_de_mp3(datos() . '/audio/' . $c['audio'])) !== '') $u->execute([$l, $c['id']]);
         }
-        $db->exec('PRAGMA user_version=5');
+        if ($v < 6) {
+            $db->exec("CREATE TABLE fans(id INTEGER PRIMARY KEY, correo TEXT NOT NULL UNIQUE COLLATE NOCASE, nombre TEXT NOT NULL DEFAULT '', token TEXT NOT NULL UNIQUE, confirmado INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL, escrito INTEGER NOT NULL DEFAULT 0)");
+            $db->exec("CREATE TABLE historias(id INTEGER PRIMARY KEY, tipo TEXT NOT NULL, archivo TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL DEFAULT '', fondo INTEGER NOT NULL DEFAULT 0, cancion_id INTEGER, inicio INTEGER NOT NULL DEFAULT 0, vistas INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)");
+            $db->exec("CREATE TABLE envios(id INTEGER PRIMARY KEY, canciones TEXT NOT NULL, mensaje TEXT NOT NULL DEFAULT '', creado INTEGER NOT NULL)");
+            // estado: 0 pendiente, 1 enviado, 2 rechazado, 3 en camino
+            $db->exec('CREATE TABLE cola(envio_id INTEGER NOT NULL, fan_id INTEGER NOT NULL, estado INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(envio_id,fan_id))');
+            $db->exec('ALTER TABLE canciones ADD COLUMN avisada INTEGER NOT NULL DEFAULT 0');
+            $db->exec("UPDATE canciones SET avisada=1 WHERE audio<>''");
+        }
+        $db->exec('PRAGMA user_version=6');
         $db->exec('COMMIT');
     }
     return $db;
@@ -114,6 +127,37 @@ function letra_de_mp3(string $ruta): string {
     }
     return mb_substr(trim(implode("\n", $r)), 0, 20000);
 }
+
+/** Entrega un archivo privado, completo o por partes, para que se pueda adelantar. */
+function enviar_archivo(string $r, string $tipo, int $total, string $cache): never {
+    $ini = 0; $fin = $total - 1;
+    if (preg_match('/^bytes=(\d*)-(\d*)$/', $_SERVER['HTTP_RANGE'] ?? '', $m) && ($m[1] !== '' || $m[2] !== '')) {
+        if ($m[1] === '') $ini = max(0, $total - (int) $m[2]);
+        else { $ini = (int) $m[1]; if ($m[2] !== '') $fin = min($fin, (int) $m[2]); }
+        if ($ini > $fin) { http_response_code(416); header("Content-Range: bytes */$total"); exit; }
+        http_response_code(206);
+        header("Content-Range: bytes $ini-$fin/$total");
+    }
+    header("Content-Type: $tipo");
+    header('Accept-Ranges: bytes');
+    header("Cache-Control: $cache");
+    header('Content-Length: ' . ($fin - $ini + 1));
+    if ($_SERVER['REQUEST_METHOD'] === 'HEAD') exit;
+    while (ob_get_level()) ob_end_clean();
+    $h = fopen($r, 'rb'); fseek($h, $ini);
+    for ($n = $fin - $ini + 1; $n > 0 && !connection_aborted(); ) {
+        $b = fread($h, min(65536, $n));
+        if ($b === false || $b === '') break;
+        echo $b; flush(); $n -= strlen($b);
+    }
+    exit;
+}
+
+/** Borra las historias que ya cumplieron su día. */
+function limpiar_historias(): void {
+    foreach (filas('SELECT id,archivo FROM historias WHERE creado<=?', [time() - DIA]) as $h) { q('DELETE FROM historias WHERE id=?', [$h['id']]); if ($h['archivo']) @unlink(datos() . '/historias/' . $h['archivo']); }
+}
+function hace(int $t): string { $m = max(0, intdiv(time() - $t, 60)); return $m < 1 ? 'Ahora' : ($m < 60 ? "Hace $m min" : 'Hace ' . intdiv($m, 60) . ' h'); }
 
 function iniciar_sesion(): void {
     $https = ($_SERVER['HTTPS'] ?? 'off') !== 'off' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';

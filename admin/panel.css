@@ -6,8 +6,8 @@ a{color:inherit;text-underline-offset:4px}
 [hidden]{display:none!important}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;padding:12px max(4vw,16px);background:#7d130e}
 .logo{font:400 24px "Permanent Marker",Impact,sans-serif}
-nav{display:flex;gap:20px;overflow-x:auto;flex:1 1 auto}
-nav a{display:flex;align-items:center;min-height:44px;text-decoration:none;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:0 20px;flex:1 1 auto}
+nav a{display:flex;flex:none;align-items:center;min-height:44px;text-decoration:none;white-space:nowrap}
 nav a[aria-current]{box-shadow:inset 0 -3px var(--luz);font-weight:700}
 main{max-width:760px;margin:auto;padding:28px 16px 80px}
 h1{font-size:32px;line-height:1.1;margin:0 0 18px}h2{font-size:21px;margin:34px 0 4px}
@@ -45,3 +45,10 @@ audio,progress{width:100%}progress{accent-color:#ff7a55;height:14px}
 .lineas button span{font-variant-numeric:tabular-nums;opacity:.85}
 .lineas button.aqui{background:var(--luz);color:#4d0a07;font-weight:700}
 .guardar{padding-top:18px}
+
+.f0{background:radial-gradient(circle at 70% 25%,#c3301d,#7d130e 45%,#2b0605)}.f1{background:linear-gradient(160deg,#1c62ae,#0a2a57)}.f2{background:linear-gradient(200deg,#3a2d5c,#14101c 70%)}.f3{background:linear-gradient(20deg,#7d130e,#d2491f 70%,#e8772e)}.f4{background:#ffe9de;color:#4d0a07}
+.junta{margin:0}.junta>label:first-child{font-weight:700;margin-top:14px}
+.fondos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.fondo{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:4px;font-weight:700}.fondo input{width:20px;height:20px;accent-color:#ff7a55}
+.muestra{position:relative;display:grid;place-items:center;width:220px;aspect-ratio:9/16;overflow:hidden;background:#000;border-radius:4px}.muestra :is(img,video){grid-area:1/1;width:100%;height:100%;object-fit:contain}.muestra p{grid-area:1/1;z-index:1;margin:0;padding:14px;font:400 20px/1.25 "Permanent Marker",Impact,sans-serif;text-align:center;overflow-wrap:anywhere}.muestra :is(img,video)+p{align-self:end;width:100%;font:700 16px/1.35 Barlow,sans-serif;color:#fff;background:#000a}
+.muestra.f0{background:radial-gradient(circle at 70% 25%,#c3301d,#7d130e 45%,#2b0605)}
+input[type=range]{padding:0;min-height:44px;accent-color:#ff7a55}summary{min-height:44px;padding:10px 0;cursor:pointer}.aviso a{font-weight:700}

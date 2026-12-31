@@ -7,6 +7,9 @@ $porDisco = []; $sueltas = [];
 foreach (filas('SELECT * FROM canciones WHERE visible=1 ORDER BY orden,id') as $c) {
     if ($c['disco_id'] === null) { if ($c['audio']) $sueltas[] = $c; } else $porDisco[$c['disco_id']][] = $c;
 }
+limpiar_historias();
+$hoy = filas("SELECT h.*,CASE WHEN COALESCE(d.visible,1)=1 THEN c.titulo END AS cancion,c.portada,d.titulo AS disco,d.portada AS tapa FROM historias h LEFT JOIN canciones c ON c.id=h.cancion_id AND c.visible=1 AND c.audio<>'' LEFT JOIN discos d ON d.id=c.disco_id ORDER BY h.creado,h.id");
+$registro = ajuste('envio_de') !== '' && ajuste('envio_clave') !== '';
 $top = $discos[0] ?? null;
 foreach ($discos as $d) if ((string) $d['id'] === ajuste('destacado')) $top = $d;
 $anchos = $tarjetas = $sencillos = [];
@@ -134,7 +137,7 @@ saludo(); setInterval(saludo, 15000);
  }
  </script>
  <div class="in">
-  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
+  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($hoy): ?><a href="#hoy">Hoy</a><?php endif; if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
   <div class="first" id="inicio">
    <h1>Pedrixx</h1>
    <div class="pie">
@@ -147,7 +150,15 @@ saludo(); setInterval(saludo, 15000);
  </div>
 </header>
 <main>
-<?php if ($top): ?>
+<?php if ($hoy): ?>
+ <section class="band hoy" id="hoy"><div class="in"><h2>Hoy</h2>
+  <ul class="destellos"><?php foreach ($hoy as $h): $src = $h['archivo'] ? 'historia.php?id=' . $h['id'] : '' ?>
+
+   <li><button type="button" class="destello f<?= $h['fondo'] ?>" data-id="<?= $h['id'] ?>" data-tipo="<?= $h['tipo'] ?>" data-fondo="<?= $h['fondo'] ?>" data-src="<?= $src ?>" data-texto="<?= e($h['texto']) ?>" data-hace="<?= hace($h['creado']) ?>"<?php if ($h['cancion']): ?> data-can="<?= $h['cancion_id'] ?>" data-ini="<?= $h['inicio'] ?>" data-t="<?= e($h['cancion']) ?>" data-img="<?= e(imagen($h['portada'] ?: $h['tapa'])) ?>"<?php endif ?>><?php
+    if ($h['tipo'] === 'foto'): ?><img src="<?= $src ?>" alt="" loading="lazy"><?php elseif ($h['tipo'] === 'video'): ?><video src="<?= $src ?>#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><?php else: ?><q><?= e($h['texto']) ?></q><?php endif ?><span><?= hace($h['creado']) ?></span></button></li><?php endforeach ?>
+
+  </ul></div></section>
+<?php endif; if ($top): ?>
  <section class="band listen" id="escuchar"><div class="in duo">
   <div><h2><?= e($top['titulo']) ?></h2>
    <?php if ($top['portada']): ?><img class="tapa" src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" loading="lazy" alt=""><?php endif ?></div>
@@ -180,6 +191,17 @@ saludo(); setInterval(saludo, 15000);
  <section class="band bio" id="historia"><div class="in <?= $bio && $foto ? 'duo' : 'solo' ?>">
   <?php if ($foto): ?><img src="<?= e(imagen($foto)) ?>" width="480" height="480" loading="lazy" alt="Pedrixx"><?php endif ?>
   <div><h2>Historia</h2><p><?= e($bio) ?></p></div></div></section>
+<?php endif ?>
+<?php if ($registro): ?>
+ <section class="band fans" id="fans"><div class="in duo">
+  <div><h2>Sé el primero en escuchar</h2><p class="lead">Deja tu correo y te avisamos cuando Pedrixx publique música nueva.</p></div>
+  <form id="fform" action="fans.php" method="post" novalidate>
+   <label for="fnombre">Tu nombre (opcional)</label><input id="fnombre" name="nombre" maxlength="60" autocomplete="given-name">
+   <label for="fcorreo">Tu correo</label><input id="fcorreo" name="correo" type="email" required maxlength="200" autocomplete="email" aria-describedby="festado">
+   <input class="web" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <label class="op"><input type="checkbox" name="acepto" value="1"> Acepto recibir correos sobre su música nueva. Mi correo se usa solo para eso y puedo salirme cuando quiera.</label>
+   <button class="btn">Registrarme</button><p id="festado" role="status"></p>
+  </form></div></section>
 <?php endif ?>
 </main>
 <footer class="band"><div class="in">
@@ -225,8 +247,18 @@ saludo(); setInterval(saludo, 15000);
   </div>
  </div>
 </dialog>
+<?php if ($hoy): ?><dialog class="vh" id="vh" aria-label="Historias de Pedrixx">
+ <div class="vmarco" id="vmarco"><div class="vmedio" id="vmedio"></div><p id="vtexto"></p>
+  <button type="button" class="vz" id="vant" aria-label="Historia anterior"></button><button type="button" class="vz der" id="vsig" aria-label="Historia siguiente"></button>
+  <div class="varriba"><div class="vrayos" id="vrayos" aria-hidden="true"></div><div class="vfila"><b>Pedrixx</b><span id="vhace"></span>
+   <button type="button" class="ico" id="vpausa" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button><button type="button" class="ico" id="vmudo" aria-label="Quitar sonido" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="onda" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button><button type="button" class="ico" id="vcerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div></div>
+  <button type="button" class="vcan" id="vcan" hidden><img alt="" width="44" height="44"><span><b></b><small>Escuchar completa</small></span></button>
+ </div>
+</dialog><?php endif ?>
+
 <script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
 <script src="fiesta.js?v=<?= filemtime(__DIR__ . '/fiesta.js') ?>"></script>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>
+<script src="historias.js?v=<?= filemtime(__DIR__ . '/historias.js') ?>"></script>
 </body>
 </html>

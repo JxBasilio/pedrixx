@@ -308,6 +308,10 @@ $('abre').onclick = abrir; $('cx').onclick = cerrar;
 for (const x of bs) x.onclick = () => { const t = temas.find(t => t.id === x.dataset.id); if (t !== c) poner(t); else if (a.paused) tocar(); else if (cab.open) return a.pause(); abrir(); };
 // Enlace compartido (?c=número): deja lista esa canción
 const enlazada = temas.find(t => t.id === new URLSearchParams(location.search).get('c'));
+// Desde una historia: 'callar' pausa, 'tocar' pone una canción y 'abrir' muestra el reproductor
+addEventListener('callar', () => a.pause());
+addEventListener('tocar', e => { const t = temas.find(t => t.id === e.detail); if (!t) return; if (t === c) tocar(); else poner(t); });
+addEventListener('abrir', () => abrir());
 addEventListener('sonar', () => { if (enlazada) { tocar(); setTimeout(abrir, 1100); } else if (temas[0] && !c) poner(temas[0]); });
 if (temas[0]) $('ya')?.addEventListener('click', e => { e.preventDefault(); if (!c) poner(temas[0]); else if (a.paused) tocar(); abrir(); });
 $('mp').onclick = $('cp').onclick = alterna; $('m1').onclick = $('c1').onclick = anterior; $('m2').onclick = $('c2').onclick = () => siguiente();
