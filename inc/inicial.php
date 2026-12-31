@@ -38,3 +38,10 @@ function crear_inicial(PDO $db): void {
         'frase' => 'Si te hace feliz no tienes por qué escuchar a los demás',
         'apple' => 'https://music.apple.com/mx/artist/pedrixx/1780889972', 'deezer' => 'https://www.deezer.com/artist/149639802'] as $k => $v) $a->execute([$k, $v]);
 }
+/** Perfiles públicos de Pedrixx. Solo llena los que estén vacíos; los del panel no se tocan. */
+function agregar_redes(PDO $db): void {
+    $a = $db->prepare("INSERT INTO ajustes VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor WHERE ajustes.valor=''");
+    foreach (['facebook' => 'https://www.facebook.com/PedrixxOfficial', 'instagram' => 'https://www.instagram.com/pedrixx/',
+        'tiktok' => 'https://www.tiktok.com/@pedrixxd', 'youtube' => 'https://www.youtube.com/@Pedrixx',
+        'spotify' => 'https://open.spotify.com/artist/6kOfCOwIwo70id32NqFol6'] as $k => $v) $a->execute([$k, $v]);
+}

@@ -16,7 +16,8 @@ foreach ($discos as $d) {
     elseif ($d['portada'] || !empty($porDisco[$d['id']])) $tarjetas[] = $d;
     else $sencillos[] = $d;
 }
-$redes = array_filter(array_map(fn($k) => ajuste($k), array_combine(array_keys(REDES), array_keys(REDES))));
+$redes = [];
+foreach (['Sígueme' => SOCIALES, 'Escúchame en' => MUSICA] as $g => $rs) foreach ($rs as $k => $n) if ($u = ajuste($k)) $redes[$g][$n] = $u;
 $bio = ajuste('bio'); $foto = ajuste('foto'); $frase = ajuste('frase'); $correo = ajuste('correo'); $wa = ajuste('whatsapp');
 
 function plataformas(array $d): string {
@@ -81,7 +82,7 @@ saludo(); setInterval(saludo, 15000);
   <path d="M548-20 470 120l44 8-86 128 40 10-104 190 62-164-46-8 76-134-44-10 82-160z" fill="#ff9a70" opacity=".5"/>
  </svg>
  <div class="in">
-  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif ?></div></nav>
+  <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
   <div class="first" id="inicio">
    <div>
     <h1>Pedrixx</h1>
@@ -131,8 +132,15 @@ saludo(); setInterval(saludo, 15000);
 <?php endif ?>
 </main>
 <footer class="band"><div class="in">
- <div><h2>Pedrixx</h2></div>
- <div class="acts"><?php foreach ($redes as $k => $u): ?><a class="btn line" href="<?= e($u) ?>"><?= REDES[$k] ?></a><?php endforeach; if ($wa): ?><a class="btn" href="https://wa.me/<?= e($wa) ?>">WhatsApp</a><?php endif; if ($correo): ?><a class="btn" href="mailto:<?= e($correo) ?>">Escríbeme</a><?php endif ?></div>
+ <h2>Pedrixx</h2>
+ <?php if ($redes): ?><div class="redes" id="redes"><?php foreach ($redes as $g => $rs): ?>
+
+  <div><h3><?= $g ?></h3><div class="acts"><?php foreach ($rs as $n => $u): ?><a class="btn line" href="<?= e($u) ?>" target="_blank" rel="noopener"><?= $n ?></a><?php endforeach ?></div></div><?php endforeach ?>
+
+ </div><?php endif; if ($wa || $correo): ?>
+
+ <div class="acts"><?php if ($wa): ?><a class="btn" href="https://wa.me/<?= e($wa) ?>">WhatsApp</a><?php endif; if ($correo): ?><a class="btn" href="mailto:<?= e($correo) ?>">Escríbeme</a><?php endif ?></div><?php endif ?>
+
  <div class="legal"><p><b>© <?= date('Y') ?> Pedrixx. Todos los derechos reservados.</b></p>
  <p>La música, las letras, las portadas y las imágenes de este sitio están protegidas por derechos de autor y pertenecen a su autor o a sus respectivos titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p>
  <p><a class="dedi" href="dedicatoria/">Dedicatoria de su amigo Basilio</a></p></div>

@@ -3,7 +3,9 @@ declare(strict_types=1);
 const RAIZ = __DIR__ . '/..';
 const SITIO = 'https://pedrixx.ibasilio.com/';
 const SEG_ADELANTO = 30;
-const REDES = ['instagram' => 'Instagram', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'spotify' => 'Spotify', 'apple' => 'Apple Music', 'deezer' => 'Deezer'];
+const SOCIALES = ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'youtube' => 'YouTube'];
+const MUSICA = ['spotify' => 'Spotify', 'apple' => 'Apple Music', 'deezer' => 'Deezer', 'amazon' => 'Amazon Music'];
+const REDES = SOCIALES + MUSICA;
 
 ini_set('display_errors', '0');
 header('X-Content-Type-Options: nosniff');
@@ -33,13 +35,13 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if (!(int) $db->query('PRAGMA user_version')->fetchColumn()) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) {
         $db->exec('BEGIN IMMEDIATE');
-        if (!(int) $db->query('PRAGMA user_version')->fetchColumn()) {
-            require __DIR__ . '/inicial.php';
-            crear_inicial($db);
-            $db->exec('PRAGMA user_version=1');
-        }
+        $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
+        require_once __DIR__ . '/inicial.php';
+        if ($v < 1) crear_inicial($db);
+        if ($v < 2) agregar_redes($db);
+        $db->exec('PRAGMA user_version=2');
         $db->exec('COMMIT');
     }
     return $db;
