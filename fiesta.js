@@ -87,7 +87,7 @@ const cuadro = t => {
   if (sale) sale += dt;
   for (let i = 0; i < N; i++) {
     const j = i * 2; let x = P[j], y = P[j + 1], vx = V[j], vy = V[j + 1];
-    if (sale) { const dx = W / 2 - x, dy = cy - y, l = Math.hypot(dx, dy) + 8; vx += (dx / l * 2600 - dy / l * 1700) * dt; vy += (dy / l * 2600 + dx / l * 1700) * dt; vx *= Math.exp(-dt * 3); vy *= Math.exp(-dt * 3); C[i * 4 + 3] = Math.min(1, l / 60) * Math.max(0, 1 - sale * .9); }
+    if (sale) { const dx = W / 2 - x, dy = cy - y, l = Math.hypot(dx, dy) + 8; vx += (dx / l * 2600 - dy / l * 1700) * dt; vy += (dy / l * 2600 + dx / l * 1700) * dt; vx *= Math.exp(-dt * 3); vy *= Math.exp(-dt * 3); C[i * 4 + 3] = Math.min(1, l / 60) * Math.max(0, 1 - sale * 1.05); }
     else if (L[i] > 0) { L[i] -= dt; vy += 190 * dt; vx *= libre; vy *= libre; C[i * 4 + 3] = .95; }
     else if (junta && i < polvo) { const dx = ra.x - x, dy = ra.y - y, l = Math.hypot(dx, dy) + 14; vx += (dx / l * 1500 - dy / l * 1300) * dt; vy += (dy / l * 1500 + dx / l * 1300) * dt; vx *= .985; vy *= .985; }
     else {
@@ -100,7 +100,7 @@ const cuadro = t => {
   gl.bindBuffer(gl.ARRAY_BUFFER, u.p); gl.bufferSubData(gl.ARRAY_BUFFER, 0, P);
   gl.bindBuffer(gl.ARRAY_BUFFER, u.c); gl.bufferSubData(gl.ARRAY_BUFFER, 0, C);
   gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, N);
-  if (sale > 1.2) terminar();
+  if (sale > .95) terminar();
 };
 const terminar = () => { activo = false; cancelAnimationFrame(id); clearTimeout(turno); clearInterval(tic); gl?.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); };
 
@@ -111,7 +111,7 @@ if (raiz.classList.contains('festejo') && raiz.classList.contains('entrada')) {
   hero.addEventListener('pointerdown', e => { if (!activo || !gl || e.target.closest('button')) return; lugar(e); ra.dentro = true; ra.baja = performance.now(); empuja(ra.x, ra.y, 230, 620); cohetes(ra.x, ra.y, 480); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, suelta);
   hero.addEventListener('pointerleave', () => ra.dentro = false);
-  addEventListener('entrar', () => { clearTimeout(turno); if (gl) sale = .001; else terminar(); });
+  addEventListener('seguir', () => { clearTimeout(turno); if (gl) sale = .001; else terminar(); });
   document.addEventListener('visibilitychange', () => { cancelAnimationFrame(id); prev = 0; if (activo && gl && !document.hidden) id = requestAnimationFrame(cuadro); });
   Promise.race([document.fonts.load('170px "Permanent Marker"', 'PEDRIXX0123'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}).then(() => {
     if (!activo) return;

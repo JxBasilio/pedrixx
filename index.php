@@ -103,15 +103,30 @@ saludo(); setInterval(saludo, 15000);
    document.getElementById('ft').textContent = f.querySelector('h2').textContent; document.getElementById('fx').textContent = f.querySelector('p').textContent;
   }
   r.classList.add('entrada'); b.hidden = false;
-  const boton = document.getElementById('entrar'); boton.focus({preventScroll: true, focusVisible: false});
+  const boton = document.getElementById('entrar'), callado = document.getElementById('callado'), texto = boton.textContent;
+  if (f) { boton.textContent = 'Continuar'; callado.hidden = true; }
+  boton.focus({preventScroll: true, focusVisible: false});
+  // En días de fiesta, después de las luces sigue la entrada de siempre
+  const seguir = () => {
+   if (r.classList.contains('pasando')) return;
+   r.classList.add('pasando'); dispatchEvent(new Event('seguir'));
+   setTimeout(() => {
+    const acts = b.querySelector('.acts'), bf = document.getElementById('bf');
+    b.querySelector('.nocturno').hidden = true; document.getElementById('bt').hidden = false; if (bf) bf.hidden = false;
+    boton.textContent = texto; callado.hidden = false; b.setAttribute('aria-labelledby', 'bt');
+    acts.hidden = true; acts.offsetWidth; acts.hidden = false; // repite la aparición de los botones
+    r.classList.remove('pasando', 'festejo', 'luces'); dispatchEvent(new Event('comenzar')); boton.focus({preventScroll: true, focusVisible: false});
+   }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
+  };
   const entrar = sonido => {
+   if (r.classList.contains('festejo')) return seguir();
    if (r.classList.contains('entrando')) return;
    try { sessionStorage.setItem(marca, '1'); } catch {}
    r.classList.add('entrando'); dispatchEvent(new CustomEvent('entrar', {detail: sonido}));
    if (sonido) document.querySelector('.play')?.click(); // si ya hay canciones, suena la primera
    setTimeout(() => { r.classList.remove('entrada', 'entrando'); b.hidden = true; const h = document.querySelector('.hero h1'); h.tabIndex = -1; h.focus({preventScroll: true}); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
   };
-  boton.onclick = () => entrar(true); document.getElementById('callado').onclick = () => entrar(false);
+  boton.onclick = () => entrar(true); callado.onclick = () => entrar(false);
   addEventListener('keydown', e => { if (e.key === 'Escape' && !b.hidden) entrar(false); });
  }
  }
