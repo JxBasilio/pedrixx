@@ -85,3 +85,6 @@ footer small{display:block;font-size:14px;margin-top:10px}
 .tapa{max-width:420px;margin-top:28px}
 .legal{flex:1 0 100%;padding-top:24px;border-top:1px solid #ffffff40;font-size:16px}.legal p+p{margin-top:6px;max-width:68ch}
 .dedi{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.fiesta{padding:clamp(22px,3vw,36px) max(5vw,18px);background:var(--light);color:#4d0a07}
+.fiesta[hidden]{display:none}
+.fiesta h2{font-size:clamp(30px,4.4vw,48px)}.fiesta p{margin-top:10px;max-width:62ch;font-size:clamp(17px,1.7vw,20px)}

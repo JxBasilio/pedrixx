@@ -59,6 +59,18 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <link rel="stylesheet" href="sitio.css?v=<?= filemtime(__DIR__ . '/sitio.css') ?>">
 </head>
 <body>
+<section class="fiesta" data-dia="2026-12-31" aria-label="Mensaje de fin de año" hidden><div class="in"><h2>Última noche del 2026</h2><p>Gracias por cada canción que escuchaste y compartiste este año. Disfruta esta noche con tu gente y súbele a la música. ¡Nos vemos en el 2027!</p></div></section>
+<section class="fiesta" data-dia="2027-01-01" aria-label="Mensaje de Año Nuevo" hidden><div class="in"><h2>¡Bienvenido, 2027!</h2><p>Feliz Año Nuevo. Que este año te traiga salud, buenos momentos y mucha música. Gracias por empezarlo aquí.</p></div></section>
+<script>
+{ // Cada mensaje sale solo en su fecha, según el reloj del visitante. Vista previa: ?dia=31 o ?dia=1
+const ver = {31: '2026-12-31', 1: '2027-01-01'}[new URLSearchParams(location.search).get('dia')];
+const saludo = () => {
+  const d = new Date(), hoy = ver || [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  for (const m of document.querySelectorAll('.fiesta')) m.hidden = m.dataset.dia !== hoy;
+};
+saludo(); setInterval(saludo, 15000);
+}
+</script>
 <header class="hero">
  <svg class="storm" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <g fill="none" stroke="#2b0605" stroke-linecap="round" opacity=".5">
