@@ -20,22 +20,21 @@ $redes = [];
 foreach (['Sígueme' => SOCIALES, 'Escúchame en' => MUSICA] as $g => $rs) foreach ($rs as $k => $n) if ($u = ajuste($k)) $redes[$g][$n] = $u;
 $bio = ajuste('bio'); $foto = ajuste('foto'); $frase = ajuste('frase'); $correo = ajuste('correo'); $wa = ajuste('whatsapp');
 
-function plataformas(array $d): string {
-    $h = '';
-    foreach (['spotify', 'apple', 'deezer'] as $k) if ($d[$k]) $h .= '<a class="btn' . ($h ? ' line' : '') . '" href="' . e($d[$k]) . '">' . REDES[$k] . '</a>';
-    return $h ? "<div class=\"acts\">$h</div>" : '';
+function boton_cancion(array $c, string $img, string $disco): string {
+    $ad = $c['modo'] === 'adelanto'; $s = (int) $c['segundos'];
+    $datos = ['id' => $c['id'], 't' => $c['titulo'], 'd' => $disco, 's' => $ad ? min(SEG_ADELANTO, $s ?: SEG_ADELANTO) : $s, 'img' => imagen($c['portada'] ?: $img), 'letra' => $c['letra'] === '' ? '' : 1, 'ad' => $ad ? 1 : ''];
+    $h = '<button class="play" type="button"';
+    foreach ($datos as $k => $v) $h .= " data-$k=\"" . e($v) . '"';
+    return $h . '>' . e($c['titulo']) . '</button>';
 }
-function pistas(array $cs, string $img = ''): string {
+function pistas(array $cs, string $img = '', string $disco = 'Exclusiva'): string {
     $h = '';
-    foreach ($cs as $c) {
-        $ad = $c['modo'] === 'adelanto';
-        $t = e($c['titulo']);
-        if ($c['audio']) $t = '<div><button class="play" type="button" data-src="audio.php?id=' . $c['id'] . '" data-t="' . $t . '" data-s="' . ($ad && $c['segundos'] ? min(SEG_ADELANTO, $c['segundos']) : ($ad ? SEG_ADELANTO : $c['segundos'])) . '" data-img="' . e(imagen($c['portada'] ?: $img)) . '">' . $t . '</button>' . ($ad ? ' <small>Adelanto</small>' : '') . '</div>';
-        else $t = "<div>$t</div>";
-        $h .= "<li>$t<span>" . tiempo((int) $c['segundos']) . '</span></li>';
-    }
+    foreach ($cs as $c) $h .= '<li><div>' . ($c['audio'] ? boton_cancion($c, $img, $disco) . ($c['modo'] === 'adelanto' ? ' <small>Adelanto</small>' : '') : e($c['titulo'])) . '</div><span>' . tiempo((int) $c['segundos']) . '</span></li>';
     return $h ? "<ol class=\"songs\">$h</ol>" : '';
 }
+// Un sencillo que también viene en un disco suena desde ahí
+$porTitulo = [];
+foreach ($discos as $d) foreach ($porDisco[$d['id']] ?? [] as $c) if ($c['audio']) $porTitulo[mb_strtolower($c['titulo'])] ??= [$c, $d];
 $pt = $top ? ($porDisco[$top['id']] ?? []) : [];
 $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 ?><!doctype html>
@@ -123,7 +122,7 @@ saludo(); setInterval(saludo, 15000);
    if (r.classList.contains('entrando')) return;
    try { sessionStorage.setItem(marca, '1'); } catch {}
    r.classList.add('entrando'); dispatchEvent(new CustomEvent('entrar', {detail: sonido}));
-   if (sonido) document.querySelector('.play')?.click(); // si ya hay canciones, suena la primera
+   if (sonido) dispatchEvent(new Event('sonar')); // suena la primera canción (reproductor.js)
    setTimeout(() => { r.classList.remove('entrada', 'entrando'); b.hidden = true; const h = document.querySelector('.hero h1'); h.tabIndex = -1; h.focus({preventScroll: true}); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
   };
   boton.onclick = () => entrar(true); callado.onclick = () => entrar(false);
@@ -138,7 +137,7 @@ saludo(); setInterval(saludo, 15000);
    <div class="pie">
     <?php if (ajuste('intro')): ?><p><?= nl2br(e(ajuste('intro'))) ?></p><?php endif ?>
 
-    <div class="acts"><?php if ($top): ?><a class="btn" href="#escuchar">Escuchar ahora</a><?php endif ?><a class="btn line" href="#musica">Ver toda la música</a></div>
+    <div class="acts"><?php if ($top): ?><a class="btn" id="ya" href="#escuchar">Escuchar ahora</a><?php endif ?><a class="btn line" href="#musica">Ver toda la música</a></div>
    </div>
    <p class="toca">Toca la tormenta para soltar un rayo</p>
   </div>
@@ -148,9 +147,8 @@ saludo(); setInterval(saludo, 15000);
 <?php if ($top): ?>
  <section class="band listen" id="escuchar"><div class="in duo">
   <div><h2><?= e($top['titulo']) ?></h2>
-   <?php if ($top['portada']): ?><img class="tapa" src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" loading="lazy" alt=""><?php endif ?>
-   <?= plataformas($top) ?></div>
-  <?= pistas($pt, $top['portada']) ?>
+   <?php if ($top['portada']): ?><img class="tapa" src="<?= e(imagen($top['portada'])) ?>" width="560" height="560" loading="lazy" alt=""><?php endif ?></div>
+  <?= pistas($pt, $top['portada'], $top['titulo']) ?>
  </div></section>
 <?php endif; if ($sueltas): ?>
  <section class="band new"><div class="in"><h2>Exclusivas</h2><?= pistas($sueltas) ?></div></section>
@@ -161,18 +159,17 @@ saludo(); setInterval(saludo, 15000);
 <?php foreach ($anchos as $d): ?>
  <section class="band azul"><div class="in duo">
   <img src="<?= e(imagen($d['portada'])) ?>" width="480" height="480" loading="lazy" alt="Portada de <?= e($d['titulo']) ?>">
-  <div><h2><?= e($d['titulo']) ?></h2><?= pistas($porDisco[$d['id']] ?? [], $d['portada']) ?><?= plataformas($d) ?></div>
+  <div><h2><?= e($d['titulo']) ?></h2><?= pistas($porDisco[$d['id']] ?? [], $d['portada'], $d['titulo']) ?></div>
  </div></section>
 <?php endforeach; if ($tarjetas || $sencillos): ?>
  <section class="band more"><div class="in"><h2>Más música</h2>
   <?php if ($tarjetas): ?><div class="discs"><?php foreach ($tarjetas as $d): ?>
    <article><?php if ($d['portada']): ?><img src="<?= e(imagen($d['portada'])) ?>" width="480" height="480" loading="lazy" alt="Portada de <?= e($d['titulo']) ?>"><?php endif ?><h3><?= e($d['titulo']) ?></h3>
    <?php if ($i = implode(', ', array_filter([$d['tipo'] === 'Otro' ? '' : $d['tipo'], $d['anio']]))): ?><p><?= e($i) ?></p><?php endif ?>
-   <?= pistas($porDisco[$d['id']] ?? [], $d['portada']) ?>
-   <?php foreach (['spotify', 'apple', 'deezer'] as $k) if ($d[$k]) echo '<a href="' . e($d[$k]) . '">Escuchar en ' . REDES[$k] . '</a> ' ?></article>
+   <?= pistas($porDisco[$d['id']] ?? [], $d['portada'], $d['titulo']) ?></article>
   <?php endforeach ?></div><?php endif; if ($sencillos): ?>
-  <ul class="singles"><?php foreach ($sencillos as $d): $u = $d['spotify'] ?: $d['apple'] ?: $d['deezer'] ?>
-   <li><a<?= $u ? ' href="' . e($u) . '"' : '' ?>><b><?= e($d['titulo']) ?></b><span><?= e($d['anio']) ?></span></a></li><?php endforeach ?></ul><?php endif ?>
+  <ul class="singles"><?php foreach ($sencillos as $d): [$c, $de] = $porTitulo[mb_strtolower($d['titulo'])] ?? [null, null] ?>
+   <li><?= $c ? boton_cancion($c, $de['portada'], $de['titulo']) : '<b>' . e($d['titulo']) . '</b>' ?><span><?= e($d['anio']) ?></span></li><?php endforeach ?></ul><?php endif ?>
  </div></section>
 <?php endif ?>
 </div>
@@ -196,7 +193,24 @@ saludo(); setInterval(saludo, 15000);
  <p>La música, las letras, las portadas y las imágenes de este sitio están protegidas por derechos de autor y pertenecen a su autor o a sus respectivos titulares. Queda prohibido copiarlas, descargarlas, distribuirlas o usarlas sin autorización por escrito.</p>
  <p><a class="dedi" href="dedicatoria/">Dedicatoria de su amigo Basilio</a></p></div>
 </div></footer>
-<div class="pl" id="pl" role="region" aria-label="Reproductor" hidden><button type="button" id="pp">Pausar</button><b id="pt"></b><span id="ps"></span><input id="pr" type="range" min="0" max="100" step="1" value="0" aria-label="Posición"></div>
+<div class="pl" id="pl" role="region" aria-label="Reproductor" hidden>
+ <button type="button" class="abre" id="abre"><img id="mi" alt="" width="52" height="52"><span><b id="mt"></b><small id="ml"></small></span></button>
+ <button type="button" class="ico solo-ancho" id="m1" aria-label="Canción anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button><button type="button" class="ico" id="mp" aria-label="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button><button type="button" class="ico" id="m2" aria-label="Canción siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h3v16h-3zM4 4v16l11-8z"/></svg></button>
+ <i id="mb"></i>
+</div>
+<dialog class="cab" id="cab" aria-labelledby="ct">
+ <button type="button" class="ico cx" id="cx" aria-label="Volver al sitio"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 8l8 8 8-8"/></svg></button>
+ <div class="ctapa" id="ctapa"><img id="ci" alt="" width="480" height="480" draggable="false"></div>
+ <div class="cinfo"><h2 id="ct" tabindex="-1"></h2><p id="cd"></p></div>
+ <div class="ctl"><button type="button" class="ico" id="ca" aria-label="Orden al azar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg></button><button type="button" class="ico" id="c1" aria-label="Canción anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button><button type="button" class="ico gordo" id="cp" aria-label="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button><button type="button" class="ico" id="c2" aria-label="Canción siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h3v16h-3zM4 4v16l11-8z"/></svg></button><button type="button" class="ico" id="cr" aria-label="Repetir esta canción" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
+  <label class="vol"><span>Volumen</span><input id="cv" type="range" min="0" max="1" step=".01" value="1"></label></div>
+ <div class="hilo" id="hilo" role="slider" tabindex="0" aria-label="Posición de la canción" aria-orientation="vertical" aria-valuemin="0"><canvas id="ch"></canvas><b id="hora"></b></div>
+ <div class="cder">
+  <div class="vistas"><button type="button" id="vl" aria-pressed="false">Letra</button><button type="button" id="vc" aria-pressed="false">Canciones</button></div>
+  <div class="letra" id="letra"></div>
+  <ol class="cola" id="cola"></ol>
+ </div>
+</dialog>
 <script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
 <script src="fiesta.js?v=<?= filemtime(__DIR__ . '/fiesta.js') ?>"></script>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>

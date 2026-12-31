@@ -70,6 +70,7 @@ if ($p === 'instalar'): ?>
 <?php elseif ($p === 'cancion'):
 $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id' => 0, 'titulo' => '', 'disco_id' => (int) ($_GET['disco'] ?? 0), 'audio' => '', 'modo' => 'adelanto', 'portada' => '', 'visible' => 1]; ?>
 <h1><?= $c['id'] ? 'Editar canción' : 'Subir canción' ?></h1>
+<?php if ($c['id']): ?><p><a class="btn" href="?p=letra&amp;id=<?= (int) $c['id'] ?>"><?= $c['letra'] ? 'Editar la letra' : 'Agregar la letra' ?></a></p><?php endif ?>
 <form method="post" action="./" enctype="multipart/form-data" class="ficha" data-subida><?= csrf() ?><input type="hidden" name="accion" value="cancion"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="segundos" id="segundos" value="0">
 <label for="audio">Archivo MP3<?= $c['audio'] ? ' (elige otro para cambiarlo)' : '' ?></label>
 <?php if ($c['audio']): ?><audio controls preload="none" src="../audio.php?id=<?= (int) $c['id'] ?>"></audio><?php endif ?>
@@ -83,7 +84,22 @@ $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? [
 <label class="op"><input type="checkbox" name="visible"<?= $c['visible'] ? ' checked' : '' ?>> Mostrar en el sitio</label>
 <progress max="100" value="0" hidden aria-label="Subida"></progress>
 <div class="fila"><button>Guardar canción</button><a href="?">Cancelar</a></div></form>
-<?php echo $c['id'] ? boton('borrar_cancion', (int) $c['id'], 'Borrar canción', '', 'mini peligro') : '';
+<?= $c['id'] ? boton('borrar_cancion', (int) $c['id'], 'Borrar canción', '', 'mini peligro') : '' ?>
+
+<?php elseif ($p === 'letra' && ($c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]))): ?>
+<h1>Letra de <?= e($c['titulo']) ?></h1>
+<div class="ficha" id="editor" data-lineas="<?= e(json_encode($c['letra'] === '' ? [] : lineas_letra($c['letra']), JSON_UNESCAPED_UNICODE)) ?>">
+<label for="ltexto">1. Escribe o corrige la letra</label><small>Una línea por renglón. Deja un renglón vacío entre estrofas.</small>
+<textarea id="ltexto" rows="14" spellcheck="true"></textarea>
+<?php if ($c['audio']): ?><h2>2. Marca cuándo empieza cada línea</h2>
+<p>Reproduce la canción y pulsa <b>Marcar</b> justo cuando empiece la línea resaltada. Si te equivocas, toca una línea para repetir desde ahí.</p>
+<audio id="laudio" controls preload="metadata" src="../audio.php?id=<?= (int) $c['id'] ?>&amp;completa"></audio>
+<div class="marcar"><button type="button" id="lmarcar">Marcar</button><button type="button" class="mini" id="llento" aria-pressed="false">Más lento</button><span id="lestado" role="status"></span></div>
+<ol class="lineas" id="llista"></ol><?php else: ?><p>Sube el MP3 de esta canción para marcar cuándo empieza cada línea.</p><?php endif ?></div>
+<form method="post" action="./" class="ficha guardar" data-subida><?= csrf() ?><input type="hidden" name="accion" value="letra"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="letra" id="lguardar">
+<progress max="100" value="0" hidden aria-label="Guardado"></progress>
+<div class="fila"><button>Guardar letra</button><a href="?">Volver a canciones</a></div></form>
+<?php
 
 elseif ($p === 'discos'): ?>
 <div class="titulo"><h1>Discos</h1><a class="btn" href="?p=disco">Agregar disco</a></div><ul class="lista">
@@ -99,7 +115,6 @@ $d = fila('SELECT * FROM discos WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id
 <label for="tipo">Tipo</label><select id="tipo" name="tipo"><?php foreach (['Álbum', 'EP', 'Sencillo', 'Otro'] as $t): ?><option<?= $t === $d['tipo'] ? ' selected' : '' ?>><?= $t ?></option><?php endforeach ?></select>
 <?= campo('anio', 'Año', $d['anio'], 'inputmode="numeric" maxlength="4"') ?>
 <label for="portada">Portada</label><?= vista($d['portada']) ?><input id="portada" name="portada" type="file" accept="image/jpeg,image/png,image/webp">
-<?= campo('spotify', 'Enlace de Spotify', $d['spotify'], 'inputmode="url"') . campo('apple', 'Enlace de Apple Music', $d['apple'], 'inputmode="url"') . campo('deezer', 'Enlace de Deezer', $d['deezer'], 'inputmode="url"') ?>
 <label class="op"><input type="checkbox" name="destacado"<?= $d['id'] && ajuste('destacado') === (string) $d['id'] ? ' checked' : '' ?>> Ponerlo en la portada del sitio</label>
 <label class="op"><input type="checkbox" name="visible"<?= $d['visible'] ? ' checked' : '' ?>> Mostrar en el sitio</label>
 <progress max="100" value="0" hidden aria-label="Subida"></progress>
@@ -146,7 +161,7 @@ $tope = (int) ini_get('upload_max_filesize'); ?>
 <?php foreach ([...filas('SELECT id,titulo FROM discos ORDER BY orden,id'), ['id' => null, 'titulo' => 'Sin disco']] as $d):
 $cs = filas('SELECT * FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$d['id']]); if (!$cs) continue; ?>
 <h2><?= e($d['titulo']) ?></h2><ul class="lista">
-<?php foreach ($cs as $c): ?><li id="c<?= $c['id'] ?>"><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b><small><?= $c['audio'] ? ($c['modo'] === 'completa' ? 'Canción completa' : 'Adelanto') : 'Sin audio' ?><?= $c['visible'] ? '' : ' · Oculta' ?></small></a>
+<?php foreach ($cs as $c): ?><li id="c<?= $c['id'] ?>"><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b><small><?= $c['audio'] ? ($c['modo'] === 'completa' ? 'Canción completa' : 'Adelanto') : 'Sin audio' ?> · <?= $c['letra'] ? 'Con letra' : 'Sin letra' ?><?= $c['visible'] ? '' : ' · Oculta' ?></small></a>
 <span class="fila"><?= flechas('mover_cancion', $c['id'], $c['titulo']) ?></span></li><?php endforeach ?></ul>
 <?php endforeach; endif ?>
 </main><script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script></body></html>

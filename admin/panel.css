@@ -36,3 +36,12 @@ header .mini{box-shadow:inset 0 0 0 1px currentColor}
 audio,progress{width:100%}progress{accent-color:#ff7a55;height:14px}
 .aviso{padding:12px 16px;margin:0 0 20px;background:#14532d;color:#fff;border-radius:4px}.mal{background:#a01f12}
 .archivo{flex:1;display:grid;gap:6px;padding:6px 0}.archivo label{font-weight:700;overflow-wrap:anywhere}#vestado{margin:8px 0 0;font-weight:700}#vestado:empty{display:none}
+
+.marcar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;background:var(--bg)}
+#lmarcar{min-width:170px;min-height:64px;font-size:20px;background:#ff7a55}
+.mini[aria-pressed=true]{background:var(--luz);color:#4d0a07}
+.lineas{list-style:none;margin:0;padding:0}
+.lineas button{display:grid;grid-template-columns:4.6em 1fr;gap:10px;width:100%;min-height:44px;padding:8px 10px;font-weight:400;text-align:left;justify-content:start;color:inherit;background:none;border-radius:4px}
+.lineas button span{font-variant-numeric:tabular-nums;opacity:.85}
+.lineas button.aqui{background:var(--luz);color:#4d0a07;font-weight:700}
+.guardar{padding-top:18px}

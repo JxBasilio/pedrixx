@@ -106,7 +106,14 @@ function ejecutar(string $accion): array {
             $vis = isset($_POST['visible']) ? 1 : 0;
             if ($id) q('UPDATE canciones SET titulo=?,disco_id=?,segundos=?,audio=?,modo=?,portada=?,visible=? WHERE id=?', [$t, $disco, $seg, $audio, $modo, $portada, $vis, $id]);
             else q('INSERT INTO canciones(titulo,disco_id,segundos,audio,modo,portada,visible,orden) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(orden),0)+1 FROM canciones WHERE disco_id IS ?))', [$t, $disco, $seg, $audio, $modo, $portada, $vis, $disco]);
+            $id = $id ?: (int) db()->lastInsertId();
+            // Si no tiene letra y el MP3 la trae dentro, se usa esa
+            if ($nuevo && ($l = letra_de_mp3(datos() . '/audio/' . $audio)) !== '') q("UPDATE canciones SET letra=? WHERE id=? AND letra=''", [$l, $id]);
             return ["Se guardó “{$t}”.", '?'];
+        case 'letra':
+            if (!$c = fila('SELECT titulo FROM canciones WHERE id=?', [$id])) throw new Aviso('Esa canción ya no existe.');
+            q('UPDATE canciones SET letra=? WHERE id=?', [texto('letra', 20000), $id]);
+            return ["Se guardó la letra de “{$c['titulo']}”.", '?p=letra&id=' . $id];
         case 'borrar_cancion':
             if ($c = fila('SELECT * FROM canciones WHERE id=?', [$id])) { q('DELETE FROM canciones WHERE id=?', [$id]); borrar_audio($c['audio']); borrar_imagen($c['portada']); }
             return ['Canción borrada.', '?'];
@@ -120,9 +127,9 @@ function ejecutar(string $accion): array {
             $tipo = in_array($_POST['tipo'] ?? '', ['Álbum', 'EP', 'Sencillo', 'Otro'], true) ? $_POST['tipo'] : 'Otro';
             $anio = texto('anio', 4);
             if ($anio !== '' && !preg_match('/^\d{4}$/', $anio)) throw new Aviso('El año debe tener cuatro números.');
-            $v = [$t, $tipo, $anio, enlace('apple'), enlace('deezer'), enlace('spotify'), isset($_POST['visible']) ? 1 : 0, guardar_imagen('portada', $d['portada'])];
-            if ($id) q('UPDATE discos SET titulo=?,tipo=?,anio=?,apple=?,deezer=?,spotify=?,visible=?,portada=? WHERE id=?', [...$v, $id]);
-            else { q('INSERT INTO discos(titulo,tipo,anio,apple,deezer,spotify,visible,portada,orden) VALUES(?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(orden),0)+1 FROM discos))', $v); $id = (int) db()->lastInsertId(); }
+            $v = [$t, $tipo, $anio, isset($_POST['visible']) ? 1 : 0, guardar_imagen('portada', $d['portada'])];
+            if ($id) q('UPDATE discos SET titulo=?,tipo=?,anio=?,visible=?,portada=? WHERE id=?', [...$v, $id]);
+            else { q('INSERT INTO discos(titulo,tipo,anio,visible,portada,orden) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(orden),0)+1 FROM discos))', $v); $id = (int) db()->lastInsertId(); }
             if (isset($_POST['destacado'])) guardar_ajuste('destacado', (string) $id);
             return ["Se guardó “{$t}”.", '?p=discos'];
         case 'borrar_disco':

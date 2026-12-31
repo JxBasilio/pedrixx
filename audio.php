@@ -8,7 +8,7 @@ if (!$r || !is_file($r) || (!$admin && (!$c['visible'] || !$c['disco_visible']))
 
 $total = filesize($r);
 $h = fopen($r, 'rb');
-if ($c['modo'] === 'adelanto') {
+if ($c['modo'] === 'adelanto' && !($admin && isset($_GET['completa']))) {
     // El adelanto se corta en el servidor: el resto de la canción nunca se envía.
     $cab = fread($h, 10); $id3 = 0;
     if (strlen($cab) === 10 && str_starts_with($cab, 'ID3')) {

@@ -108,4 +108,59 @@ if (v) {
     estado.textContent = (bien === 1 ? 'Se guardó 1 canción.' : 'Se guardaron ' + bien + ' canciones.') + (mal.length ? (mal.length === 1 ? ' Faltó 1' : ' Faltaron ' + mal.length) + '. Pulsa el botón para intentarlo otra vez.' : '');
   };
 }
+
+// Letra: el texto se edita sin ver tiempos; cada línea conserva el suyo si no cambia.
+const ed = document.getElementById('editor');
+if (ed) {
+  const $ = id => document.getElementById(id), area = $('ltexto'), guardar = $('lguardar'), au = $('laudio'), lista = $('llista');
+  let ls = JSON.parse(ed.dataset.lineas), i = 0, bs = [], sucio = false;
+  const mm = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + (s % 60).toFixed(2).padStart(5, '0');
+  const reales = () => ls.filter(l => l[1]);
+  const empacar = () => {
+    guardar.value = ls.map(l => l[1] && l[0] !== null ? '[' + mm(l[0]) + '] ' + l[1] : l[1]).join('\n');
+    if (!au) return;
+    const r = reales(), faltan = r.filter(l => l[0] === null).length, mal = r.findIndex((l, n) => n && l[0] !== null && r[n - 1][0] !== null && l[0] < r[n - 1][0]);
+    $('lestado').textContent = !r.length ? '' : faltan ? (faltan === 1 ? 'Falta 1 línea' : 'Faltan ' + faltan + ' líneas') : mal > 0 ? 'La línea ' + (mal + 1) + ' quedó antes que la anterior' : 'Todas las líneas están marcadas';
+  };
+  const resaltar = mover => {
+    bs.forEach((b, n) => b.classList.toggle('aqui', n === i));
+    $('lmarcar').disabled = i >= bs.length;
+    if (mover) bs[i]?.scrollIntoView({block: 'center', behavior: 'smooth'});
+  };
+  const listar = () => {
+    if (!au) return empacar();
+    bs = reales().map((l, n) => {
+      const b = document.createElement('button'), t = document.createElement('span'); b.type = 'button';
+      t.textContent = l[0] === null ? '--:--' : mm(l[0]); b.append(t, l[1]);
+      b.onclick = () => { i = n; const r = reales(); let k = n; while (k > 0 && r[k][0] === null) k--; au.currentTime = Math.max(0, (r[k]?.[0] ?? 0) - 2); resaltar(false); };
+      return b;
+    });
+    lista.replaceChildren(...bs.map(b => { const li = document.createElement('li'); li.append(b); return li; }));
+    resaltar(false); empacar();
+  };
+  area.value = ls.map(l => l[1]).join('\n');
+  i = Math.max(0, reales().findIndex(l => l[0] === null)); listar();
+  area.oninput = () => {
+    sucio = true;
+    const nuevas = area.value.split(/\r?\n/).map(t => { const m = t.match(/^\s*\[(\d{1,3}):(\d{1,2}(?:\.\d+)?)\]\s*(.*)$/); return m ? [Number(m[1]) * 60 + Number(m[2]), m[3].trim()] : [null, t.trim()]; });
+    // Iguales al principio y al final conservan su tiempo; en medio, solo si no cambió la cantidad de líneas.
+    let p = 0, f = 0; const n = nuevas.length, v = ls.length;
+    while (p < n && p < v && nuevas[p][1] === ls[p][1]) p++;
+    while (f < n - p && f < v - p && nuevas[n - 1 - f][1] === ls[v - 1 - f][1]) f++;
+    nuevas.forEach((l, k) => { if (l[0] !== null || !l[1]) return; l[0] = (k < p ? ls[k] : k >= n - f ? ls[k + v - n] : n === v ? ls[k] : [null])[0]; });
+    ls = nuevas; i = Math.max(0, reales().findIndex(l => l[0] === null)); listar();
+  };
+  if (au) {
+    $('lmarcar').onclick = () => {
+      if (au.paused) { au.play(); return; }
+      const l = reales()[i]; if (!l) return;
+      sucio = true; l[0] = Math.max(0, au.currentTime - .15 * au.playbackRate); // descuenta lo que tarda el dedo
+      bs[i].firstChild.textContent = mm(l[0]); i++; resaltar(true); empacar();
+    };
+    const nombre = () => { $('lmarcar').textContent = au.paused ? 'Reproducir' : 'Marcar'; }; au.onplay = au.onpause = nombre; nombre();
+    $('llento').onclick = e => { au.playbackRate = au.playbackRate === 1 ? .75 : 1; e.currentTarget.setAttribute('aria-pressed', String(au.playbackRate !== 1)); };
+  }
+  document.querySelector('.guardar').addEventListener('submit', () => { sucio = false; });
+  addEventListener('beforeunload', e => { if (sucio) e.preventDefault(); });
+}
 }
