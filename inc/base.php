@@ -41,7 +41,7 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 9) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 10) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
@@ -73,7 +73,12 @@ function db(): PDO {
             agregar_videos($db);
         }
         if ($v < 9) $db->exec("ALTER TABLE mensajes ADD COLUMN historia TEXT NOT NULL DEFAULT ''");
-        $db->exec('PRAGMA user_version=9');
+        if ($v < 10) { // conversaciones: mio=1 es lo que escribe Pedrixx; visto es lo último que vio el fan
+            $db->exec("CREATE TABLE charlas(id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL DEFAULT '', contacto TEXT NOT NULL DEFAULT '', bloqueada INTEGER NOT NULL DEFAULT 0, visto INTEGER NOT NULL DEFAULT 0, avisado INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)");
+            $db->exec('ALTER TABLE mensajes ADD COLUMN charla_id INTEGER NOT NULL DEFAULT 0'); $db->exec('ALTER TABLE mensajes ADD COLUMN mio INTEGER NOT NULL DEFAULT 0');
+            $db->exec('CREATE INDEX mensajes_charla ON mensajes(charla_id,id)');
+        }
+        $db->exec('PRAGMA user_version=10');
         $db->exec('COMMIT');
     }
     return $db;
@@ -174,7 +179,7 @@ function enviar_archivo(string $r, string $tipo, int $total, string $cache): nev
 function limpiar_historias(): void {
     foreach (filas('SELECT id,archivo FROM historias WHERE creado<=?', [time() - DIA]) as $h) { q('DELETE FROM historias WHERE id=?', [$h['id']]); if ($h['archivo']) @unlink(datos() . '/historias/' . $h['archivo']); }
 }
-function hace(int $t): string { $m = max(0, intdiv(time() - $t, 60)); return $m < 1 ? 'Ahora' : ($m < 60 ? "Hace $m min" : 'Hace ' . intdiv($m, 60) . ' h'); }
+function hace(int $t): string { $m = max(0, intdiv(time() - $t, 60)); return $m < 1 ? 'Ahora' : ($m < 60 ? "Hace $m min" : ($m < 2880 ? 'Hace ' . intdiv($m, 60) . ' h' : 'Hace ' . intdiv($m, 1440) . ' días')); }
 
 function iniciar_sesion(): void {
     $https = ($_SERVER['HTTPS'] ?? 'off') !== 'off' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';

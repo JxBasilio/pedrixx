@@ -72,3 +72,4 @@ a.logo{text-decoration:none}
 .mensaje{padding:18px 0;border-bottom:1px solid #ffffff26}.mensaje h2{margin:0}.mensaje p{margin:10px 0;overflow-wrap:anywhere}.mensaje .fila{flex-wrap:wrap;margin-top:14px}.mensaje.nuevo{padding-left:16px;box-shadow:inset 4px 0 0 #ff7a55}
 video.vista{width:100%;max-width:420px}
 @media(max-width:1100px){header nav{flex:1 0 100%;order:3;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:0 max(4vw,16px)}header>.fila{margin-left:auto}}
+.hilo{display:grid;gap:12px;margin:14px 0;padding:0;list-style:none}.hilo li{justify-self:start;max-width:88%}.hilo p{margin:0;padding:10px 14px;background:#7d130e;border-radius:4px}.hilo .mio{justify-self:end;text-align:right}.hilo .mio p{text-align:left;color:#4d0a07;background:var(--luz)}.contesta{margin-bottom:0}.contesta>button{justify-self:start}

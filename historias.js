@@ -62,17 +62,18 @@ if (v && hs.length) {
   const dejar = () => { if (!escribe) return; escribe = false; f.classList.remove('activa'); f.contains(document.activeElement) && document.activeElement.blur(); correr(); };
   if (f) {
     const c = f.elements; let reloj = 0;
-    const decir = (t, mal) => { clearTimeout(reloj); aviso.textContent = t; aviso.classList.toggle('mal', !!mal); if (t && !mal) reloj = setTimeout(() => decir(''), 3000); };
+    const decir = (t, mal) => { clearTimeout(reloj); aviso.textContent = t; aviso.classList.toggle('mal', !!mal); if (t && !mal) reloj = setTimeout(() => decir(''), 4500); };
     try { const g = JSON.parse(localStorage.getItem('pedrixx-yo')) || {}; c.nombre.value = g.nombre || ''; c.contacto.value = g.contacto || ''; } catch {}
     f.addEventListener('focusin', () => { if (escribe) return; escribe = true; decir(''); f.classList.add('activa'); correr(); });
     f.addEventListener('submit', async e => {
       e.preventDefault();
       if (!c.texto.value.trim()) return c.texto.focus();
       const b = f.querySelector('button'), d = new FormData(f); if (b.disabled) return;
-      d.append('id', hs[i].dataset.id); b.disabled = true; decir('Enviando…');
+      d.append('id', hs[i].dataset.id); try { d.append('charla', localStorage.getItem('pedrixx-charla') || ''); } catch {} b.disabled = true; decir('Enviando…');
       try {
         const j = await (await fetch('responder.php', {method: 'POST', body: d})).json();
-        decir(j.ok || j.error, !j.ok);
+        decir(j.ok ? 'Enviado. Su respuesta saldrá en Tus mensajes.' : j.error, !j.ok);
+        if (j.charla) dispatchEvent(new CustomEvent('charla', {detail: j.charla}));
         if (j.ok) { c.texto.value = ''; try { localStorage.setItem('pedrixx-yo', JSON.stringify({nombre: c.nombre.value, contacto: c.contacto.value})); } catch {} dejar(); }
       } catch { decir('No hay conexión. Inténtalo otra vez.', true); }
       b.disabled = false;

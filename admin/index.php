@@ -236,15 +236,22 @@ $f = fila('SELECT * FROM fechas WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id
 <div class="fila"><button>Guardar fecha</button><a href="?p=fechas">Cancelar</a></div></form>
 <?= $f['id'] ? boton('borrar_fecha', (int) $f['id'], 'Borrar fecha', '', 'mini peligro') : '' ?>
 
-<?php elseif ($p === 'mensajes'): $on = ajuste('sin_contratar') === ''; $re = ajuste('sin_respuestas') === ''; $ms = filas('SELECT * FROM mensajes ORDER BY creado DESC,id DESC'); ?>
+<?php elseif ($p === 'mensajes'): $on = ajuste('sin_contratar') === ''; $re = ajuste('sin_respuestas') === ''; $ms = filas('SELECT * FROM mensajes WHERE charla_id=0 ORDER BY creado DESC,id DESC');
+$chs = filas('SELECT c.*,MAX(m.id) AS ult,SUM(m.leido=0) AS sin,COUNT(*) AS n FROM charlas c JOIN mensajes m ON m.charla_id=c.id GROUP BY c.id ORDER BY ult DESC'); ?>
 <h1>Mensajes</h1>
 <p><?= $on || $re ? 'Llegan desde ' . implode(' y desde ', array_filter([$re ? 'tus historias' : '', $on ? 'el apartado Contrataciones' : ''])) . '.' : 'Tienes cerrados los mensajes, así que no llegan nuevos.' ?><?= ($on || $re) && ($cta = cuenta_correo()) ? ' También te llega un aviso a ' . e(ajuste('correo') ?: $cta['de']) . '.' : '' ?></p>
-<?php if (!$ms): ?><p>Todavía no hay mensajes.</p><?php endif; foreach ($ms as $m): ?>
+<?php if (!$ms && !$chs): ?><p>Todavía no hay mensajes.</p><?php endif; foreach ($chs as $c): $id = (int) $c['id']; ?>
+<article class="mensaje<?= $c['sin'] ? ' nuevo' : '' ?>" id="c<?= $id ?>"><h2><?= e($c['nombre'] ?: 'Alguien') ?></h2><small><?= e(implode(' · ', array_filter([$c['contacto'], $c['sin'] ? 'Sin leer' : '', $c['bloqueada'] ? 'Bloqueado' : '']))) ?></small>
+<ol class="hilo"><?php if ($c['n'] > 30): ?><li class="nota">Se muestran los últimos 30 mensajes.</li><?php endif; foreach (array_reverse(filas('SELECT * FROM mensajes WHERE charla_id=? ORDER BY id DESC LIMIT 30', [$id])) as $m): ?>
+
+<li<?= $m['mio'] ? ' class="mio"' : '' ?>><p><?= nl2br(e($m['texto'])) ?></p><small><?= $m['mio'] ? 'Tú, ' : '' ?><?= $m['mio'] ? mb_strtolower(hace($m['creado'])) : hace($m['creado']) ?><?= $m['historia'] ? '. En tu historia (' . e($m['historia']) . ')' : '' ?><?= $m['mio'] && $m['id'] <= $c['visto'] ? ', visto' : '' ?></small></li><?php endforeach ?></ol>
+<form method="post" action="./" class="ficha contesta"><?= csrf() ?><input type="hidden" name="accion" value="responder"><input type="hidden" name="id" value="<?= $id ?>"><label for="r<?= $id ?>">Tu respuesta</label><textarea id="r<?= $id ?>" name="texto" rows="2" maxlength="1000" required></textarea><button class="btn">Responder</button></form>
+<div class="fila"><?php if (preg_match('/^@?([A-Za-z0-9._]{2,30})$/', $c['contacto'], $ig)): ?><a class="btn" href="https://www.instagram.com/<?= e($ig[1]) ?>/" target="_blank" rel="noopener">Abrir su Instagram</a><?php endif ?><?= ($c['sin'] ? boton('charla_leida', $id, 'Marcar leído') : '') . boton('bloquear', $id, $c['bloqueada'] ? 'Desbloquear' : 'Bloquear') . boton('borrar_charla', $id, 'Borrar', '', 'mini peligro') ?></div></article><?php endforeach; foreach ($ms as $m): ?>
 <article class="mensaje<?= $m['leido'] ? '' : ' nuevo' ?>" id="m<?= $m['id'] ?>"><h2><?= e($m['nombre'] ?: 'Alguien') ?></h2><small><?= $m['motivo'] === 'Historia' ? 'Respondió a tu historia' . ($m['historia'] ? ' (' . e($m['historia']) . ')' : '') : e($m['motivo']) ?> · <?= date('d/m/Y', $m['creado']) ?><?= $m['leido'] ? '' : ' · Sin leer' ?></small>
 <p><?= nl2br(e($m['texto'])) ?></p>
 <small><?= e(implode(' · ', array_filter([$m['correo'], $m['telefono'], $m['fecha'] ? 'Evento: ' . fecha_larga($m['fecha']) : '', $m['ciudad']]))) ?></small>
 <div class="fila"><?php if (filter_var($m['correo'], FILTER_VALIDATE_EMAIL)): ?><a class="btn" href="mailto:<?= e($m['correo']) ?>?subject=<?= rawurlencode($m['motivo'] === 'Historia' ? 'Pedrixx te respondió' : 'Re: ' . $m['motivo'] . ' con Pedrixx') ?>">Contestar</a><?php elseif (preg_match('/^@?([A-Za-z0-9._]{2,30})$/', $m['correo'], $ig)): ?><a class="btn" href="https://www.instagram.com/<?= e($ig[1]) ?>/" target="_blank" rel="noopener">Contestar en Instagram</a><?php endif ?><?= boton('leido', (int) $m['id'], $m['leido'] ? 'Marcar sin leer' : 'Marcar leído') . boton('borrar_mensaje', (int) $m['id'], 'Borrar', '', 'mini peligro') ?></div></article><?php endforeach ?>
-<h2>Respuestas en tus historias</h2><p><?= $re ? 'La gente puede escribirte mientras ve una historia.' : 'Nadie puede escribirte desde tus historias.' ?></p><?= boton('respuestas', 0, $re ? 'Desactivar respuestas' : 'Activar respuestas') ?>
+<h2>Mensajes desde tus historias</h2><p><?= $re ? 'La gente puede escribirte mientras ve una historia.' : 'Nadie puede escribirte desde tus historias.' ?></p><?= boton('respuestas', 0, $re ? 'Desactivar mensajes' : 'Activar mensajes') ?>
 <h2>Formulario de contrataciones</h2><?= boton('contratar', 0, $on ? 'Ocultar del sitio' : 'Mostrar en el sitio') ?>
 
 <?php elseif ($p === 'fans'): $cta = cuenta_correo(); $pen = pendientes(); $sin = sin_avisar();

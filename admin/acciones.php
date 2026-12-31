@@ -227,6 +227,31 @@ function ejecutar(string $accion): array {
         case 'borrar_fecha':
             q('DELETE FROM fechas WHERE id=?', [$id]);
             return ['Fecha borrada.', '?p=fechas'];
+        case 'responder':
+            $ch = fila('SELECT * FROM charlas WHERE id=?', [$id]);
+            if (!$ch) throw new Aviso('Esa conversación ya no existe. Quizá el fan la borró.');
+            $tx = mb_substr(trim(str_replace("\r\n", "\n", mb_scrub((string) ($_POST['texto'] ?? '')))), 0, 1000);
+            if ($tx === '') throw new Aviso('Escribe tu respuesta.');
+            q("INSERT INTO mensajes(motivo,nombre,correo,texto,creado,leido,charla_id,mio) VALUES('Respuesta','Pedrixx','',?,?,1,?,1)", [$tx, time(), $id]);
+            q('UPDATE mensajes SET leido=1 WHERE charla_id=?', [$id]);
+            $ir = '?p=mensajes#c' . $id; $u = SITIO . '#charla=' . $ch['token'];
+            if (!filter_var($ch['contacto'], FILTER_VALIDATE_EMAIL) || !cuenta_correo()) return ['Respuesta enviada. La verá cuando vuelva a entrar a tu sitio.', $ir];
+            if ($ch['avisado']) return ['Respuesta enviada. Ya tiene un aviso en su correo que no ha abierto.', $ir];
+            try {
+                $pie = 'Te escribimos porque dejaste tu correo al mandarle un mensaje a Pedrixx. No compartas este enlace: abre tu conversación.';
+                if (!(new Correo())->enviar($ch['contacto'], 'Pedrixx te respondió', plantilla('Pedrixx te respondió', '<p style="margin:0 0 22px">' . nl2br(e($tx)) . '</p>' . boton_correo($u, 'Ver la conversación'), e($pie)), "Pedrixx te respondió:\n\n$tx\n\nVer la conversación: $u\n\n$pie")) throw new FalloCorreo('Dirección rechazada.');
+                q('UPDATE charlas SET avisado=1 WHERE id=?', [$id]);
+            } catch (FalloCorreo $x) { return ['La respuesta ya está en tu sitio, pero no salió el aviso por correo: ' . $x->getMessage(), $ir]; }
+            return ['Respuesta enviada, con aviso a su correo.', $ir];
+        case 'charla_leida':
+            q('UPDATE mensajes SET leido=1 WHERE charla_id=?', [$id]);
+            return ['', '?p=mensajes#c' . $id];
+        case 'bloquear':
+            q('UPDATE charlas SET bloqueada=1-bloqueada WHERE id=?', [$id]);
+            return ['', '?p=mensajes#c' . $id];
+        case 'borrar_charla':
+            q('DELETE FROM mensajes WHERE charla_id=?', [$id]); q('DELETE FROM charlas WHERE id=?', [$id]);
+            return ['Conversación borrada.', '?p=mensajes'];
         case 'leido':
             q('UPDATE mensajes SET leido=1-leido WHERE id=?', [$id]);
             return ['', '?p=mensajes#m' . $id];
@@ -236,7 +261,7 @@ function ejecutar(string $accion): array {
         case 'respuestas':
             $no = ajuste('sin_respuestas') === '' ? '1' : '';
             guardar_ajuste('sin_respuestas', $no);
-            return [$no ? 'Ya no se puede responder a tus historias.' : 'Ya se puede responder a tus historias.', '?p=mensajes'];
+            return [$no ? 'Ya nadie puede escribirte desde tus historias.' : 'Ya te pueden escribir desde tus historias.', '?p=mensajes'];
         case 'contratar':
             $no = ajuste('sin_contratar') === '' ? '1' : '';
             guardar_ajuste('sin_contratar', $no);
