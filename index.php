@@ -82,6 +82,33 @@ saludo(); setInterval(saludo, 15000);
   <path d="M548-20 470 120l44 8-86 128 40 10-104 190 62-164-46-8 76-134-44-10 82-160z" fill="#ff9a70" opacity=".5"/>
  </svg>
  <canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
+ <div class="bienv" id="bienv" role="dialog" aria-modal="true" aria-labelledby="bt" hidden>
+  <h2 id="bt"><span>Bienvenidos al mundo de</span> Pedrixx</h2>
+  <?php if ($frase): ?><p id="bf">“<?= e($frase) ?>”</p><?php endif ?>
+
+  <button class="btn" type="button" id="entrar">Entrar</button>
+ </div>
+ <script>
+ { // Bienvenida: una vez por visita. Para volver a verla: ?bienvenida
+ const r = document.documentElement, b = document.getElementById('bienv'), k = 'bienvenida';
+ let vista = false; try { vista = sessionStorage.getItem(k); } catch {}
+ const q = new URLSearchParams(location.search);
+ if (q.has(k) || (!vista && !location.hash)) {
+  const f = document.querySelector('.fiesta:not([hidden]) h2'), bf = document.getElementById('bf');
+  if (f && bf) bf.textContent = f.textContent;
+  r.classList.add('entrada'); b.hidden = false;
+  const boton = document.getElementById('entrar'); boton.focus({preventScroll: true, focusVisible: false});
+  const entrar = () => {
+   if (r.classList.contains('entrando')) return;
+   try { sessionStorage.setItem(k, '1'); } catch {}
+   r.classList.add('entrando'); dispatchEvent(new Event('entrar'));
+   setTimeout(() => { r.classList.remove('entrada', 'entrando'); b.hidden = true; const h = document.querySelector('.hero h1'); h.tabIndex = -1; h.focus({preventScroll: true}); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
+  };
+  boton.onclick = entrar;
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !b.hidden) entrar(); });
+ }
+ }
+ </script>
  <div class="in">
   <nav aria-label="Principal"><a class="logo" href="#inicio">Pedrixx</a><div><?php if ($top): ?><a href="#escuchar">Escuchar</a><?php endif ?><a href="#musica">Música</a><?php if ($bio || $foto): ?><a href="#historia">Historia</a><?php endif; if ($redes): ?><a href="#redes">Redes</a><?php endif ?></div></nav>
   <div class="first" id="inicio">
