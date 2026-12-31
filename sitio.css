@@ -242,4 +242,5 @@ h1:focus{outline:none}
 #festado{font-weight:700}#festado:empty{display:none}#festado.mal::before{content:"⚠ "}
 .hoja{min-height:100svh;display:grid;align-items:center;background:var(--red)}.hoja h1{font-size:clamp(38px,7vw,76px);line-height:1.05;margin:0 0 18px;animation:none;text-shadow:none}.hoja p{margin:0 0 22px;font-size:20px}.hoja form{margin-bottom:26px}
 .avisos,.ley nav{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px 24px;margin:14px 0;padding:0}.avisos a,.ley nav a{padding:10px 0;color:inherit;text-decoration:underline;text-underline-offset:4px}
+html:has(.ley){scroll-behavior:auto}
 .ley{min-height:100vh;background:var(--deep)}.ley .in>*{max-width:68ch}.ley h1{font-size:clamp(38px,7vw,72px);line-height:1.05;margin:20px 0 12px;animation:none;text-shadow:none}.ley section{padding-top:36px;scroll-margin-top:12px}.ley h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 12px}.ley h3{font-size:19px;margin:24px 0 6px}.ley p{margin:0 0 12px}.ley ul{margin:0 0 12px;padding-left:22px}.ley li{margin-bottom:6px}.ley a{color:inherit}
