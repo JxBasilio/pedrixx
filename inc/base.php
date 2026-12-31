@@ -39,7 +39,7 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 6) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 7) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
@@ -60,7 +60,11 @@ function db(): PDO {
             $db->exec('ALTER TABLE canciones ADD COLUMN avisada INTEGER NOT NULL DEFAULT 0');
             $db->exec("UPDATE canciones SET avisada=1 WHERE audio<>''");
         }
-        $db->exec('PRAGMA user_version=6');
+        if ($v < 7) { // letras sacadas del audio: solo llenan canciones que siguen sin letra
+            $u = $db->prepare("UPDATE canciones SET letra=? WHERE id=? AND titulo=? AND letra=''");
+            foreach (json_decode((string) file_get_contents(__DIR__ . '/letras.json'), true) ?: [] as $c) $u->execute([$c['letra'], $c['id'], $c['titulo']]);
+        }
+        $db->exec('PRAGMA user_version=7');
         $db->exec('COMMIT');
     }
     return $db;
