@@ -37,6 +37,9 @@ $porTitulo = [];
 foreach ($discos as $d) foreach ($porDisco[$d['id']] ?? [] as $c) if ($c['audio']) $porTitulo[mb_strtolower($c['titulo'])] ??= [$c, $d];
 $pt = $top ? ($porDisco[$top['id']] ?? []) : [];
 $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
+// Enlace compartido de una canción: ?c=número. La vista previa muestra su título y su portada.
+$og = isset($_GET['c']) ? fila("SELECT c.id,c.titulo,c.portada,d.titulo AS disco,d.portada AS tapa FROM canciones c LEFT JOIN discos d ON d.id=c.disco_id WHERE c.id=? AND c.visible=1 AND c.audio<>'' AND COALESCE(d.visible,1)=1", [(int) $_GET['c']]) : null;
+$tapa = $og ? ($og['portada'] ?: $og['tapa']) : ($top['portada'] ?? '');
 ?><!doctype html>
 <html lang="es">
 <head>
@@ -46,10 +49,10 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <meta name="description" content="<?= e($desc) ?>">
 <meta name="theme-color" content="#6d0f0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pedrixx">
-<meta property="og:description" content="<?= e($desc) ?>">
-<meta property="og:url" content="<?= SITIO ?>">
-<?php if ($top && $top['portada']): ?><meta property="og:image" content="<?= e(SITIO . imagen($top['portada'])) ?>">
+<meta property="og:title" content="<?= $og ? e($og['titulo'] . ' | Pedrixx') : 'Pedrixx' ?>">
+<meta property="og:description" content="<?= e($og ? 'Escúchala con su letra en el sitio de Pedrixx.' : $desc) ?>">
+<meta property="og:url" content="<?= SITIO . ($og ? '?c=' . $og['id'] : '') ?>">
+<?php if ($tapa): ?><meta property="og:image" content="<?= e(SITIO . imagen($tapa)) ?>">
 <?php endif ?><meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="<?= SITIO ?>">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -200,15 +203,26 @@ saludo(); setInterval(saludo, 15000);
 </div>
 <dialog class="cab" id="cab" aria-labelledby="ct">
  <button type="button" class="ico cx" id="cx" aria-label="Volver al sitio"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 8l8 8 8-8"/></svg></button>
+ <button type="button" class="ico ce" id="ce" aria-label="Modo escenario" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
  <div class="ctapa" id="ctapa"><img id="ci" alt="" width="480" height="480" draggable="false"></div>
- <div class="cinfo"><h2 id="ct" tabindex="-1"></h2><p id="cd"></p></div>
+ <div class="cinfo"><h2 id="ct" tabindex="-1"></h2><div class="acc"><p id="cd"></p><button type="button" class="ico" id="cf" aria-label="Agregar a favoritas" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M12 20.5C5 15.6 3 12.4 3 9a4.6 4.6 0 0 1 9-1.6A4.6 4.6 0 0 1 21 9c0 3.400-2 6.600-9 11.500z"/></svg></button><button type="button" class="ico" id="cs" aria-label="Compartir canción"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M12 15V3M7.500 7.500L12 3l4.500 4.500M5 12v8h14v-8"/></svg></button></div></div>
  <div class="ctl"><button type="button" class="ico" id="ca" aria-label="Orden al azar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg></button><button type="button" class="ico" id="c1" aria-label="Canción anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button><button type="button" class="ico gordo" id="cp" aria-label="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button><button type="button" class="ico" id="c2" aria-label="Canción siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h3v16h-3zM4 4v16l11-8z"/></svg></button><button type="button" class="ico" id="cr" aria-label="Repetir esta canción" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
   <label class="vol"><span>Volumen</span><input id="cv" type="range" min="0" max="1" step=".01" value="1"></label></div>
  <div class="hilo" id="hilo" role="slider" tabindex="0" aria-label="Posición de la canción" aria-orientation="vertical" aria-valuemin="0"><canvas id="ch"></canvas><b id="hora"></b></div>
  <div class="cder">
-  <div class="vistas"><button type="button" id="vl" aria-pressed="false">Letra</button><button type="button" id="vc" aria-pressed="false">Canciones</button></div>
+  <div class="vistas"><button type="button" id="vl" aria-pressed="false">Letra</button><button type="button" id="vc" aria-pressed="false">Canciones</button><button type="button" id="vs" aria-pressed="false">Sonido</button></div>
   <div class="letra" id="letra"></div>
-  <ol class="cola" id="cola"></ol>
+  <div class="cola" id="cola"><div class="chips" id="filtro"><button type="button" data-v="" aria-pressed="true">Todas</button><button type="button" data-v="1" aria-pressed="false">Mis favoritas</button></div><p class="nada" id="sinfav" hidden>Toca el corazón de una canción para guardarla aquí.</p><ol id="clista"></ol></div>
+  <div class="sonido" id="sonido">
+   <h3>Ecualizador</h3>
+   <div class="chips" id="ajustes"></div>
+   <div class="eq" id="eq"><canvas id="eqc" aria-hidden="true"></canvas></div>
+   <h3>Ambiente</h3>
+   <div class="chips" id="ambientes"></div>
+   <h3>Apagar la música</h3>
+   <div class="chips" id="apagar"></div>
+   <p id="aviso" role="status"></p>
+  </div>
  </div>
 </dialog>
 <script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
