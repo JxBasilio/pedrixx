@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/inc/base.php';
-$contratar = ajuste('sin_contratar') === ''; $correo = ajuste('correo'); $red = ajuste('instagram') ?: ajuste('facebook');
+$contratar = ajuste('sin_contratar') === ''; $respuestas = ajuste('sin_respuestas') === ''; $correo = ajuste('correo'); $red = ajuste('instagram') ?: ajuste('facebook');
 $contacto = $correo ? 'al correo <a href="mailto:' . e($correo) . '">' . e($correo) . '</a>' : ($red ? 'por mensaje en <a href="' . e($red) . '" target="_blank" rel="noopener">las redes de Pedrixx</a>' : 'por las redes de Pedrixx');
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -36,7 +36,7 @@ $contacto = $correo ? 'al correo <a href="mailto:' . e($correo) . '">' . e($corr
 <section id="aviso"><h2>Aviso de privacidad</h2>
 <p>Pedrixx es responsable de los datos que se dejan en este sitio.</p>
 <p><b>Solo pedimos datos simples, y son opcionales.</b> Puedes escuchar la música, leer las letras y ver las historias sin registrarte ni darnos ningún dato.</p>
-<ul><li><b>Si te registras como fan:</b> pedimos tu correo y, si quieres, tu nombre. Sirven para avisarte cuando haya música nueva.</li><?php if ($contratar): ?><li><b>Si escribes para contratar:</b> pedimos tu nombre, tu correo y tu mensaje. El teléfono, la fecha y la ciudad son opcionales. Sirven solo para responderte.</li><?php endif ?><li><b>A quién se los damos:</b> no los vendemos ni los compartimos con fines publicitarios.</li><li><b>Cómo salirte de los avisos:</b> toca “Dejar de recibir avisos” en cualquier correo y se borran tus datos de la lista.</li></ul>
+<ul><li><b>Si te registras como fan:</b> pedimos tu correo y, si quieres, tu nombre. Sirven para avisarte cuando haya música nueva.</li><?php if ($contratar): ?><li><b>Si escribes para contratar:</b> pedimos tu nombre, tu correo y tu mensaje. El teléfono, la fecha y la ciudad son opcionales. Sirven solo para responderte.</li><?php endif ?><?php if ($respuestas): ?><li><b>Si respondes a una historia:</b> nos llega tu mensaje. Tu nombre y tu Instagram o correo son opcionales, y sirven para contestarte.</li><?php endif ?><li><b>A quién se los damos:</b> no los vendemos ni los compartimos con fines publicitarios.</li><li><b>Cómo salirte de los avisos:</b> toca “Dejar de recibir avisos” en cualquier correo y se borran tus datos de la lista.</li></ul>
 <p><b>No entramos a tu dispositivo.</b> No copiamos ni guardamos tus fotos, contactos, archivos, mensajes ni ubicación.</p></section>
 
 <section id="politica"><h2>Política de privacidad</h2>
@@ -44,10 +44,13 @@ $contacto = $correo ? 'al correo <a href="mailto:' . e($correo) . '">' . e($corr
 <p>Guardamos tu correo, tu nombre si lo escribiste, la fecha y si confirmaste el registro. Los conservamos hasta que te salgas de la lista o pidas que se borren.</p>
 <?php if ($contratar): ?><h3>Si escribes por el formulario de contrataciones</h3>
 <p>Guardamos lo que escribiste y la fecha en el panel privado de Pedrixx, y le puede llegar una copia por correo. Lo conservamos mientras haga falta para atenderte o hasta que pidas que se borre.</p><?php endif ?>
+<?php if ($respuestas): ?><h3>Si respondes a una historia</h3>
+<p>Guardamos tu mensaje, la fecha, a qué historia respondiste y, si los escribiste, tu nombre y tu contacto. Solo se ven en el panel privado de Pedrixx, y le puede llegar una copia por correo. Se conservan hasta que Pedrixx los borre o tú lo pidas.</p><?php endif ?>
+
 <h3>Lo que se queda en tu dispositivo</h3>
-<p>Tu navegador recuerda tus canciones favoritas, los ajustes del reproductor y las historias que ya viste. Esa información no se nos envía. Puedes borrarla cuando quieras desde tu navegador.</p>
+<p>Tu navegador recuerda tus canciones favoritas, los ajustes del reproductor y las historias que ya viste. Esa información no se nos envía.<?= $respuestas ? ' También recuerda el nombre y el contacto que escribas al responder una historia, para que no los repitas.' : '' ?> Puedes borrarla cuando quieras desde tu navegador.</p>
 <h3>Datos técnicos</h3>
-<ul><li>Para evitar abusos, al registrarte<?= $contratar ? ' o enviar un mensaje' : '' ?> se anota de forma temporal la dirección IP de tu conexión.</li><li>El servicio que aloja el sitio puede llevar un registro técnico de las visitas, como la dirección IP y la hora.</li><li>Las letras tipográficas se cargan desde Google Fonts, así que Google recibe la dirección IP de tu conexión.</li><li>Contamos cuántas veces se ve cada historia, sin saber quién la vio.</li></ul>
+<ul><li>Para evitar abusos, al registrarte<?= $contratar || $respuestas ? ' o enviar un mensaje' : '' ?> se anota de forma temporal la dirección IP de tu conexión.</li><li>El servicio que aloja el sitio puede llevar un registro técnico de las visitas, como la dirección IP y la hora.</li><li>Las letras tipográficas se cargan desde Google Fonts, así que Google recibe la dirección IP de tu conexión.</li><li>Contamos cuántas veces se ve cada historia, sin saber quién la vio.</li></ul>
 <p>El sitio no usa anuncios ni herramientas para seguirte por internet.</p>
 <h3>Quién más interviene</h3>
 <p>Los proveedores de alojamiento y de correo procesan los datos necesarios para que el sitio funcione y los avisos te lleguen.</p>

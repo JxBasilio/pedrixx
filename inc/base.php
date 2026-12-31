@@ -41,7 +41,7 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 8) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 9) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
@@ -72,7 +72,8 @@ function db(): PDO {
             $db->exec("CREATE TABLE mensajes(id INTEGER PRIMARY KEY, motivo TEXT NOT NULL, nombre TEXT NOT NULL, correo TEXT NOT NULL, telefono TEXT NOT NULL DEFAULT '', fecha TEXT NOT NULL DEFAULT '', ciudad TEXT NOT NULL DEFAULT '', texto TEXT NOT NULL, creado INTEGER NOT NULL, leido INTEGER NOT NULL DEFAULT 0)");
             agregar_videos($db);
         }
-        $db->exec('PRAGMA user_version=8');
+        if ($v < 9) $db->exec("ALTER TABLE mensajes ADD COLUMN historia TEXT NOT NULL DEFAULT ''");
+        $db->exec('PRAGMA user_version=9');
         $db->exec('COMMIT');
     }
     return $db;

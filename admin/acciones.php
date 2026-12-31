@@ -233,6 +233,10 @@ function ejecutar(string $accion): array {
         case 'borrar_mensaje':
             q('DELETE FROM mensajes WHERE id=?', [$id]);
             return ['Mensaje borrado.', '?p=mensajes'];
+        case 'respuestas':
+            $no = ajuste('sin_respuestas') === '' ? '1' : '';
+            guardar_ajuste('sin_respuestas', $no);
+            return [$no ? 'Ya no se puede responder a tus historias.' : 'Ya se puede responder a tus historias.', '?p=mensajes'];
         case 'contratar':
             $no = ajuste('sin_contratar') === '' ? '1' : '';
             guardar_ajuste('sin_contratar', $no);

@@ -285,7 +285,11 @@ saludo(); setInterval(saludo, 15000);
   <div class="varriba"><div class="vrayos" id="vrayos" aria-hidden="true"></div><div class="vfila"><b>Pedrixx</b><span id="vhace"></span>
    <button type="button" class="ico" id="vpausa" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button><button type="button" class="ico" id="vmudo" aria-label="Quitar sonido" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="onda" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button><button type="button" class="ico" id="vcerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" class="tr"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div></div>
   <button type="button" class="vcan" id="vcan" hidden><img alt="" width="44" height="44"><span><b></b><small>Escuchar completa</small></span></button>
- </div>
+<?php if (ajuste('sin_respuestas') === ''): ?>  <form class="vresp" id="vresp" autocomplete="on"><p id="vestado" role="status"></p>
+   <div class="vquien"><input name="nombre" maxlength="60" autocomplete="name" placeholder="Tu nombre (opcional)" aria-label="Tu nombre (opcional)"><input name="contacto" maxlength="120" autocapitalize="none" spellcheck="false" placeholder="Tu Instagram o correo, si quieres respuesta" aria-label="Tu Instagram o correo, si quieres respuesta (opcional)"></div>
+   <input class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <div class="vlinea"><input name="texto" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Escríbele a Pedrixx" aria-label="Escríbele a Pedrixx"><button aria-label="Enviar mensaje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1L4 14h6l-2 9 11-14h-7z"/></svg></button></div></form>
+<?php endif ?> </div>
 </dialog><?php endif ?>
 
 <?php if (array_filter($videos, fn($v) => $v['archivo'] !== '')): ?><dialog class="cine" id="cine" aria-label="Video"><div><b></b><button type="button" class="btn line">Cerrar</button></div><video controls playsinline></video></dialog>
