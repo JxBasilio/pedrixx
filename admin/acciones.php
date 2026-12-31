@@ -124,17 +124,17 @@ function ejecutar(string $accion): array {
             $id = $id ?: (int) db()->lastInsertId();
             // Si no tiene letra y el MP3 la trae dentro, se usa esa
             if ($nuevo && ($l = letra_de_mp3(datos() . '/audio/' . $audio)) !== '') q("UPDATE canciones SET letra=? WHERE id=? AND letra=''", [$l, $id]);
-            return ["Se guardó “{$t}”.", '?'];
+            return ["Se guardó “{$t}”.", '?p=canciones'];
         case 'letra':
             if (!$c = fila('SELECT titulo FROM canciones WHERE id=?', [$id])) throw new Aviso('Esa canción ya no existe.');
             q('UPDATE canciones SET letra=? WHERE id=?', [texto('letra', 20000), $id]);
             return ["Se guardó la letra de “{$c['titulo']}”.", '?p=letra&id=' . $id];
         case 'borrar_cancion':
             if ($c = fila('SELECT * FROM canciones WHERE id=?', [$id])) { q('DELETE FROM canciones WHERE id=?', [$id]); borrar_audio($c['audio']); borrar_imagen($c['portada']); }
-            return ['Canción borrada.', '?'];
+            return ['Canción borrada.', '?p=canciones'];
         case 'mover_cancion':
             if ($c = fila('SELECT disco_id FROM canciones WHERE id=?', [$id])) mover('canciones', filas('SELECT id FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$c['disco_id']]));
-            return ['', '?#c' . $id];
+            return ['', '?p=canciones#c' . $id];
         case 'disco':
             $d = $id ? fila('SELECT * FROM discos WHERE id=?', [$id]) : ['portada' => ''];
             if (!$d) throw new Aviso('Ese disco ya no existe.');

@@ -28,7 +28,7 @@ let u = null, W = 0, H = 0, golpe = [.7, .6], brillo = 0, rayos = [], prox = 900
 const letras = [...document.querySelectorAll('#letras i')], tapas = [...document.querySelectorAll('#orbita img')];
 // Bienvenida: [milisegundos, letras que enciende ese rayo]
 const GOLPES = [[700, [0, 1]], [1400, [5, 6]], [2100, [2, 3, 4]]];
-let guion = paso || document.documentElement.classList.contains('festejo') ? [] : [...GOLPES];
+let guion = paso || 'libre' in hero.dataset || document.documentElement.classList.contains('festejo') ? [] : [...GOLPES];
 addEventListener('comenzar', () => { if (!quieto.matches) { reloj = 0; guion = [...GOLPES]; } });
 const chispas = Array.from({length: 46}, () => ({a: Math.random() * 6.28, r: Math.random(), v: .05 + Math.random() * .09, s: .8 + Math.random() * 1.8}));
 

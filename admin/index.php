@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $ok = $_SESSION['ok'] ?? ''; unset($_SESSION['ok']);
 $clave = ajuste('clave'); $dentro = es_admin();
-$p = $dentro ? (string) ($_GET['p'] ?? 'canciones') : ($clave === '' ? 'instalar' : 'entrar');
+$p = $dentro ? (string) ($_GET['p'] ?? 'inicio') : ($clave === '' ? 'instalar' : 'entrar');
 if ($p === 'instalar' && !is_file($f = datos() . '/codigo-instalacion.txt')) {
     file_put_contents($f, strtoupper(implode('-', str_split(bin2hex(random_bytes(8)), 4))) . "\n");
 }
@@ -41,13 +41,25 @@ function campo(string $n, string $et, string $v = '', string $at = ''): string {
 }
 function vista(string $f): string { return $f ? '<img class="vista" alt="Imagen actual" src="../' . e(imagen($f)) . '">' : ''; }
 ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es"<?= $p === 'entrar' ? ' class="entrada"' : '' ?>><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Panel de Pedrixx</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Permanent+Marker&display=swap" rel="stylesheet">
+<?php if ($p === 'entrar'): ?><link rel="stylesheet" href="../sitio.css?v=<?= filemtime(__DIR__ . '/../sitio.css') ?>">
+<link rel="stylesheet" href="entrada.css?v=<?= filemtime(__DIR__ . '/entrada.css') ?>"></head><body>
+<div class="hero" data-libre><canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
+<div class="orbita" id="orbita" aria-hidden="true"><?php foreach (filas("SELECT portada FROM discos WHERE visible=1 AND portada<>'' ORDER BY orden,id LIMIT 7") as $d): ?><img src="../<?= e(imagen($d['portada'])) ?>" width="480" height="480" alt=""><?php endforeach ?></div>
+<div class="pase"><h1><span class="nv">Entra al panel de Pedrixx</span><b class="letras" id="letras" aria-hidden="true"><i>P</i><i>e</i><i>d</i><i>r</i><i>i</i><i>x</i><i>x</i></b></h1>
+<form method="post" action="./" id="pase"><?= csrf() ?><input type="hidden" name="accion" value="entrar">
+<p id="error" role="alert"<?= isset($error) ? '' : ' hidden' ?>><?= e($error ?? '') ?></p>
+<label for="clave">Contraseña del panel</label><input id="clave" name="clave" type="password" required autocomplete="current-password" autofocus>
+<p id="mayus" role="status" hidden>Tienes activadas las mayúsculas.</p>
+<button class="btn">Entrar</button></form><a href="../">Volver al sitio</a></div></div>
+<script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script><script src="../inicio.js?v=<?= filemtime(__DIR__ . '/../inicio.js') ?>"></script><script src="entrada.js?v=<?= filemtime(__DIR__ . '/entrada.js') ?>"></script></body></html>
+<?php exit; endif ?>
 <link rel="stylesheet" href="panel.css?v=<?= filemtime(__DIR__ . '/panel.css') ?>"></head><body>
-<header><b class="logo">Pedrixx</b><?php if ($dentro): ?>
-<nav aria-label="Panel"><?php foreach (['canciones' => 'Canciones', 'discos' => 'Discos', 'historias' => 'Historias', 'fans' => 'Fans', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
+<header><?= $dentro ? '<a class="logo" href="./">Pedrixx</a>' : '<b class="logo">Pedrixx</b>' ?><?php if ($dentro): ?>
+<nav aria-label="Panel"><?php foreach (['inicio' => 'Inicio', 'canciones' => 'Canciones', 'discos' => 'Discos', 'historias' => 'Historias', 'fans' => 'Fans', 'perfil' => 'Mis datos', 'clave' => 'Contraseña'] as $k => $t): ?><a href="?p=<?= $k ?>"<?= str_starts_with($k, rtrim($p, 's')) ? ' aria-current="page"' : '' ?>><?= $t ?></a><?php endforeach ?></nav>
 <div class="fila"><a href="../" target="_blank" rel="noopener">Ver sitio</a><?= boton('salir', 0, 'Salir') ?></div><?php endif ?></header>
 <main>
 <p class="aviso mal" id="error" role="alert"<?= isset($error) ? '' : ' hidden' ?>><?= e($error ?? '') ?></p>
@@ -62,11 +74,26 @@ if ($p === 'instalar'): ?>
 <label for="clave2">Repite la contraseña</label><input id="clave2" name="clave2" type="password" required autocomplete="new-password">
 <button>Crear y entrar</button></form>
 
-<?php elseif ($p === 'entrar'): ?>
-<h1>Entra a tu panel</h1>
-<form method="post" action="./" class="ficha"><?= csrf() ?><input type="hidden" name="accion" value="entrar">
-<label for="clave">Contraseña</label><input id="clave" name="clave" type="password" required autocomplete="current-password" autofocus>
-<button>Entrar</button></form>
+<?php elseif ($p === 'inicio'): limpiar_historias();
+$n = fila("SELECT COUNT(*) AS c,SUM(audio='') AS a,SUM(audio<>'' AND letra='') AS l FROM canciones WHERE visible=1"); $tot = (int) $n['c'];
+$fans = (int) q('SELECT COUNT(*) FROM fans WHERE confirmado>0')->fetchColumn(); $h = fila('SELECT COUNT(*) AS n,COALESCE(SUM(vistas),0) AS v FROM historias');
+$cu = fn(int $n, string $u, string $v): string => $n . ' ' . ($n === 1 ? $u : $v);
+$falta = [];
+if ($x = count(sin_avisar()) and $fans) $falta[] = ['?p=fans', 'Avisa a tus fans', $cu($x, 'canción nueva sin anunciar', 'canciones nuevas sin anunciar')];
+if ($x = (int) $n['a']) $falta[] = ['?p=varias', 'Sube los MP3 que faltan', $cu($x, 'canción sin audio', 'canciones sin audio')];
+if ($x = (int) $n['l']) $falta[] = ['?p=canciones', 'Agrega las letras que faltan', $cu($x, 'canción sin letra', 'canciones sin letra')];
+if (!cuenta_correo()) $falta[] = ['?p=fans', 'Conecta el correo para tus fans', 'El registro todavía no aparece en tu sitio'];
+if (ajuste('correo') === '') $falta[] = ['?p=perfil', 'Agrega un correo de contacto', 'También sale en el aviso de privacidad'];
+if (ajuste('bio') === '') $falta[] = ['?p=perfil', 'Cuenta tu historia', 'Todavía está vacía']; ?>
+<section class="hero"><canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
+<h1 id="saludo">Hola, Pedrixx</h1>
+<p><?= $cu($tot, 'canción', 'canciones') ?> en tu sitio, <?= $cu($fans, 'fan', 'fans') ?> y <?= $h['n'] ? $cu((int) $h['n'], 'historia', 'historias') . ' con ' . $cu((int) $h['v'], 'vista', 'vistas') : 'ninguna historia hoy' ?>.</p>
+<div class="acts"><a class="btn" href="?p=historias">Publicar historia</a><a class="btn linea" href="?p=cancion">Subir canción</a><a class="btn linea" href="?p=varias">Subir un disco</a></div></section>
+<?php if ($falta): ?><h2>Lo que falta</h2><ul class="lista"><?php foreach ($falta as [$u, $t, $x]): ?><li><a href="<?= e($u) ?>"><b><?= $t ?></b><small><?= $x ?></small></a></li><?php endforeach ?></ul><?php endif ?>
+<?php $ds = []; foreach (filas('SELECT * FROM discos ORDER BY orden,id') as $d) if ($d['canciones'] = filas('SELECT id,titulo,audio FROM canciones WHERE disco_id=? ORDER BY orden,id', [$d['id']])) $ds[] = $d;
+if ($ds): ?><h2>Tus discos</h2><p>Toca una portada para oír y editar sus canciones.</p>
+<div class="tapas"><?php foreach ($ds as $d): ?><button type="button" class="tapa" aria-expanded="false" aria-controls="t<?= $d['id'] ?>"><?= $d['portada'] ? '<img alt="" src="../' . e(imagen($d['portada'])) . '">' : '<i></i>' ?><b><?= e($d['titulo']) ?></b></button><?php endforeach ?></div>
+<?php foreach ($ds as $d): ?><section id="t<?= $d['id'] ?>" hidden><h2><?= e($d['titulo']) ?></h2><ul class="lista"><?php foreach ($d['canciones'] as $c): ?><li><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b></a><?= $c['audio'] ? '<button type="button" class="mini" data-oir="' . $c['id'] . '" aria-label="Oír ' . e($c['titulo']) . '">Oír</button>' : '<small>Sin audio</small>' ?></li><?php endforeach ?></ul></section><?php endforeach; endif ?>
 
 <?php elseif ($p === 'cancion'):
 $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id' => 0, 'titulo' => '', 'disco_id' => (int) ($_GET['disco'] ?? 0), 'audio' => '', 'modo' => 'adelanto', 'portada' => '', 'visible' => 1]; ?>
@@ -84,7 +111,7 @@ $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? [
 <label for="portada">Portada propia (opcional)</label><?= vista($c['portada']) ?><input id="portada" name="portada" type="file" accept="image/jpeg,image/png,image/webp">
 <label class="op"><input type="checkbox" name="visible"<?= $c['visible'] ? ' checked' : '' ?>> Mostrar en el sitio</label>
 <progress max="100" value="0" hidden aria-label="Subida"></progress>
-<div class="fila"><button>Guardar canción</button><a href="?">Cancelar</a></div></form>
+<div class="fila"><button>Guardar canción</button><a href="?p=canciones">Cancelar</a></div></form>
 <?= $c['id'] ? boton('borrar_cancion', (int) $c['id'], 'Borrar canción', '', 'mini peligro') : '' ?>
 
 <?php elseif ($p === 'letra' && ($c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]))): ?>
@@ -99,7 +126,7 @@ $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? [
 <ol class="lineas" id="llista"></ol><?php else: ?><p>Sube el MP3 de esta canción para marcar cuándo empieza cada línea.</p><?php endif ?></div>
 <form method="post" action="./" class="ficha guardar" data-subida><?= csrf() ?><input type="hidden" name="accion" value="letra"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="letra" id="lguardar">
 <progress max="100" value="0" hidden aria-label="Guardado"></progress>
-<div class="fila"><button>Guardar letra</button><a href="?">Volver a canciones</a></div></form>
+<div class="fila"><button>Guardar letra</button><a href="?p=canciones">Volver a canciones</a></div></form>
 <?php
 
 elseif ($p === 'discos'): ?>
@@ -147,7 +174,7 @@ $tope = (int) ini_get('upload_max_filesize'); ?>
 <label class="op"><input type="radio" name="modo" value="adelanto" checked> Solo un adelanto de <?= SEG_ADELANTO ?> segundos</label>
 <label class="op"><input type="radio" name="modo" value="completa"> La canción completa</label></fieldset>
 <p id="vestado" role="status"></p>
-<div class="fila"><button disabled>Subir canciones</button><a href="?">Volver a canciones</a></div></form>
+<div class="fila"><button disabled>Subir canciones</button><a href="?p=canciones">Volver a canciones</a></div></form>
 
 <?php elseif ($p === 'historias'): limpiar_historias(); ?>
 <h1>Historias</h1>
@@ -209,4 +236,4 @@ $cs = filas('SELECT * FROM canciones WHERE disco_id IS ? ORDER BY orden,id', [$d
 <?php foreach ($cs as $c): ?><li id="c<?= $c['id'] ?>"><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b><small><?= $c['audio'] ? ($c['modo'] === 'completa' ? 'Canción completa' : 'Adelanto') : 'Sin audio' ?> · <?= $c['letra'] ? 'Con letra' : 'Sin letra' ?><?= $c['visible'] ? '' : ' · Oculta' ?></small></a>
 <span class="fila"><?= flechas('mover_cancion', $c['id'], $c['titulo']) ?></span></li><?php endforeach ?></ul>
 <?php endforeach; endif ?>
-</main><script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script></body></html>
+</main><script src="panel.js?v=<?= filemtime(__DIR__ . '/panel.js') ?>"></script><?php if ($p === 'inicio'): ?><script src="../inicio.js?v=<?= filemtime(__DIR__ . '/../inicio.js') ?>"></script><?php endif ?></body></html>

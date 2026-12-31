@@ -232,3 +232,36 @@ if (ed) {
   addEventListener('beforeunload', e => { if (sucio) e.preventDefault(); });
 }
 }
+
+{
+// Ver u ocultar cualquier contraseña
+for (const c of document.querySelectorAll('input[type=password]')) {
+  const s = document.createElement('span'), b = document.createElement('button');
+  s.className = 'ver'; c.before(s); s.append(c, b);
+  const poner = ver => { c.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Ver'; b.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Ver contraseña'); };
+  b.type = 'button'; c.spellcheck = false; c.autocapitalize = 'none'; poner(false);
+  b.onclick = () => { poner(c.type === 'password'); c.focus(); };
+  c.form.addEventListener('submit', () => poner(false), true); // nunca se envía ni se guarda a la vista
+}
+
+// Inicio: saludo según la hora y discos que se abren al tocarlos
+const saludo = document.getElementById('saludo');
+if (saludo) {
+  const h = new Date().getHours();
+  saludo.textContent = (h < 5 || h > 18 ? 'Buenas noches' : h < 12 ? 'Buenos días' : 'Buenas tardes') + ', Pedrixx';
+  const tapas = [...document.querySelectorAll('.tapa')], son = new Audio(); let suena = null;
+  const parar = () => { son.pause(); if (suena) { suena.textContent = 'Oír'; suena = null; } };
+  for (const t of tapas) t.onclick = () => {
+    const abre = t.getAttribute('aria-expanded') !== 'true';
+    for (const o of tapas) { const si = o === t && abre; o.setAttribute('aria-expanded', si); document.getElementById(o.getAttribute('aria-controls')).hidden = !si; }
+    parar();
+    if (abre) document.getElementById(t.getAttribute('aria-controls')).scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+  };
+  for (const b of document.querySelectorAll('[data-oir]')) b.onclick = () => {
+    if (suena === b) return parar();
+    parar(); suena = b; b.textContent = 'Parar'; son.src = '../audio.php?id=' + b.dataset.oir;
+    son.play().catch(() => { if (suena === b) parar(); });
+  };
+  son.onended = parar;
+}
+}
