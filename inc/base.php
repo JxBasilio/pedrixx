@@ -35,13 +35,14 @@ function db(): PDO {
     $db = new PDO('sqlite:' . datos() . '/pedrixx.sqlite', null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) {
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 3) {
         $db->exec('BEGIN IMMEDIATE');
         $v = (int) $db->query('PRAGMA user_version')->fetchColumn();
         require_once __DIR__ . '/inicial.php';
         if ($v < 1) crear_inicial($db);
         if ($v < 2) agregar_redes($db);
-        $db->exec('PRAGMA user_version=2');
+        if ($v < 3) $db->exec("UPDATE ajustes SET valor='https://www.facebook.com/pedrixxbv' WHERE clave='facebook' AND valor='https://www.facebook.com/PedrixxOfficial'");
+        $db->exec('PRAGMA user_version=3');
         $db->exec('COMMIT');
     }
     return $db;
