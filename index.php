@@ -229,7 +229,7 @@ saludo(); setInterval(saludo, 15000);
    <label for="fnombre">Tu nombre (opcional)</label><input id="fnombre" name="nombre" maxlength="60" autocomplete="given-name">
    <label for="fcorreo">Tu correo</label><input id="fcorreo" name="correo" type="email" required maxlength="200" autocomplete="email" aria-describedby="festado">
    <input class="web" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-   <label class="op"><input type="checkbox" name="acepto" value="1"> Acepto recibir correos sobre su música nueva. Mi correo se usa solo para eso y puedo salirme cuando quiera. <a href="legal.php#aviso" target="_blank">Aviso de privacidad</a></label>
+   <label class="op"><input type="checkbox" name="acepto" value="1"><span>Acepto recibir correos sobre su música nueva. Mi correo se usa solo para eso y puedo salirme cuando quiera. <a href="legal.php#aviso" target="_blank">Aviso de privacidad</a></span></label>
    <button class="btn">Registrarme</button><p id="festado" role="status"></p>
   </form></div></section>
 <?php endif ?>
