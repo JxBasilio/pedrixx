@@ -60,8 +60,8 @@ $desc = ajuste('intro') ?: 'Sitio de Pedrixx. Escucha su música.';
 <link rel="stylesheet" href="sitio.css?v=<?= filemtime(__DIR__ . '/sitio.css') ?>">
 </head>
 <body>
-<section class="fiesta" data-dia="2026-12-31" aria-label="Mensaje de fin de año" hidden><div class="in"><h2>Última noche del 2026</h2><p>Gracias por cada canción que escuchaste y compartiste este año. Disfruta esta noche con tu gente y súbele a la música. ¡Nos vemos en el 2027!</p></div></section>
-<section class="fiesta" data-dia="2027-01-01" aria-label="Mensaje de Año Nuevo" hidden><div class="in"><h2>¡Bienvenido, 2027!</h2><p>Feliz Año Nuevo. Que este año te traiga salud, buenos momentos y mucha música. Gracias por empezarlo aquí.</p></div></section>
+<section class="fiesta" data-dia="2026-12-31" aria-label="Mensaje de fin de año" hidden><div class="in"><h2>Última noche del 2026</h2><p>Gracias por cada canción que escuchaste y compartiste este año. Disfruta esta noche con tu gente y súbele a la música. ¡Nos vemos en el 2027!</p><a href="?bienvenida">Ver la cuenta regresiva</a></div></section>
+<section class="fiesta" data-dia="2027-01-01" aria-label="Mensaje de Año Nuevo" hidden><div class="in"><h2>¡Bienvenido, 2027!</h2><p>Feliz Año Nuevo. Que este año te traiga salud, buenos momentos y mucha música. Gracias por empezarlo aquí.</p><a href="?bienvenida">Ver el saludo con luces</a></div></section>
 <script>
 { // Cada mensaje sale solo en su fecha, según el reloj del visitante. Vista previa: ?dia=31 o ?dia=1
 const ver = {31: '2026-12-31', 1: '2027-01-01'}[new URLSearchParams(location.search).get('dia')];
@@ -83,7 +83,9 @@ saludo(); setInterval(saludo, 15000);
  </svg>
  <canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
  <div class="orbita" id="orbita" aria-hidden="true"><?php foreach (array_slice(array_filter($discos, fn($d) => $d['portada'] !== ''), 0, 7) as $d): ?><img src="<?= e(imagen($d['portada'])) ?>" width="480" height="480" alt=""><?php endforeach ?></div>
+ <canvas id="luces" aria-hidden="true"></canvas>
  <div class="bienv" id="bienv" role="dialog" aria-modal="true" aria-labelledby="bt" hidden>
+  <div class="nocturno" hidden><div class="cifra" id="cifra" aria-hidden="true"></div><p class="falta" id="falta"></p><h2 id="ft"></h2><p id="fx"></p></div>
   <h2 id="bt"><span>Bienvenidos al mundo de</span> <b class="nv">Pedrixx</b><b class="letras" id="letras" aria-hidden="true"><i>P</i><i>e</i><i>d</i><i>r</i><i>i</i><i>x</i><i>x</i></b></h2>
   <?php if ($frase): ?><p id="bf">“<?= e($frase) ?>”</p><?php endif ?>
 
@@ -91,17 +93,20 @@ saludo(); setInterval(saludo, 15000);
  </div>
  <script>
  { // Bienvenida: una vez por visita. Para volver a verla: ?bienvenida
- const r = document.documentElement, b = document.getElementById('bienv'), k = 'bienvenida';
- let vista = false; try { vista = sessionStorage.getItem(k); } catch {}
+ const r = document.documentElement, b = document.getElementById('bienv'), k = 'bienvenida', f = document.querySelector('.fiesta:not([hidden])'), marca = k + (f ? f.dataset.dia : '');
+ let vista = false; try { vista = sessionStorage.getItem(marca); } catch {}
  const q = new URLSearchParams(location.search);
  if (q.has(k) || (!vista && !location.hash)) {
-  const f = document.querySelector('.fiesta:not([hidden]) h2'), bf = document.getElementById('bf');
-  if (f && bf) bf.textContent = f.textContent;
+  if (f) { // 31 de diciembre y 1 de enero: la función de luces está en fiesta.js
+   r.classList.add('festejo'); b.setAttribute('aria-labelledby', 'ft'); b.querySelector('.nocturno').hidden = false; b.querySelector('#bt').hidden = true;
+   const bf = document.getElementById('bf'); if (bf) bf.hidden = true;
+   document.getElementById('ft').textContent = f.querySelector('h2').textContent; document.getElementById('fx').textContent = f.querySelector('p').textContent;
+  }
   r.classList.add('entrada'); b.hidden = false;
   const boton = document.getElementById('entrar'); boton.focus({preventScroll: true, focusVisible: false});
   const entrar = sonido => {
    if (r.classList.contains('entrando')) return;
-   try { sessionStorage.setItem(k, '1'); } catch {}
+   try { sessionStorage.setItem(marca, '1'); } catch {}
    r.classList.add('entrando'); dispatchEvent(new CustomEvent('entrar', {detail: sonido}));
    if (sonido) document.querySelector('.play')?.click(); // si ya hay canciones, suena la primera
    setTimeout(() => { r.classList.remove('entrada', 'entrando'); b.hidden = true; const h = document.querySelector('.hero h1'); h.tabIndex = -1; h.focus({preventScroll: true}); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1000);
@@ -178,6 +183,7 @@ saludo(); setInterval(saludo, 15000);
 </div></footer>
 <div class="pl" id="pl" role="region" aria-label="Reproductor" hidden><button type="button" id="pp">Pausar</button><b id="pt"></b><span id="ps"></span><input id="pr" type="range" min="0" max="100" step="1" value="0" aria-label="Posición"></div>
 <script src="inicio.js?v=<?= filemtime(__DIR__ . '/inicio.js') ?>"></script>
+<script src="fiesta.js?v=<?= filemtime(__DIR__ . '/fiesta.js') ?>"></script>
 <script src="reproductor.js?v=<?= filemtime(__DIR__ . '/reproductor.js') ?>"></script>
 </body>
 </html>

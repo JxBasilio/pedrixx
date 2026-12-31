@@ -122,3 +122,14 @@ h1:focus{outline:none}
 .bienv :is(p,.acts){animation:sube .7s ease-out .9s backwards}.bienv .acts{animation-delay:1.2s}
 @keyframes sube{from{opacity:0;transform:translateY(18px)}}
 @media(max-width:480px){.bienv .acts{flex-direction:column;width:min(100%,280px)}}
+.fiesta a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+#luces{display:none}.entrada.festejo #luces{display:block;z-index:0;pointer-events:none}
+.festejo .orbita{display:none!important}.entrada.festejo .hero{touch-action:none;user-select:none;-webkit-user-select:none}
+.entrada.festejo .hero::after{background:linear-gradient(#1a040373,#1a0403b3 55%,#1a0403f2)}
+.festejo .bienv{justify-content:flex-end;gap:22px;padding-bottom:clamp(20px,5vh,54px)}.bienv [hidden]{display:none}
+.nocturno{display:flex;flex-direction:column;align-items:center;gap:10px}
+.festejo .bienv .nocturno h2{font-size:clamp(28px,4.6vw,52px);line-height:1.1}
+.festejo .bienv #fx{max-width:36em;font-size:clamp(17px,1.6vw,20px)}
+.cifra{font:400 min(15vw,140px,26vh)/1.1 var(--marker);font-variant-numeric:tabular-nums}.luces .cifra{display:none}
+.festejo .bienv .falta{min-height:1.5em;font-size:clamp(17px,1.7vw,21px);font-weight:700;color:#ffb497;opacity:0;transition:opacity .6s;animation:none}.falta.ya{opacity:1!important}
+@media(max-height:520px){.festejo .bienv{gap:12px;padding-bottom:14px}.nocturno{gap:4px}.festejo .bienv #fx{font-size:16px;max-width:46em}}
