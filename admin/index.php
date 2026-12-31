@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) throw new Aviso('El archivo pesa más de lo que permite el servidor (' . ini_get('post_max_size') . ').');
         if (!hash_equals($_SESSION['csrf'], (string) ($_POST['csrf'] ?? ''))) throw new Aviso('La página caducó. Recárgala e inténtalo otra vez.');
+        if (($_POST['accion'] ?? '') === 'respaldo' && es_admin()) { require __DIR__ . '/../inc/respaldo.php'; enviar_respaldo(); }
         [$ok, $ir, $mas] = ejecutar((string) ($_POST['accion'] ?? '')) + [2 => []];
         if ($ok && !isset($_POST['lote'])) $_SESSION['ok'] = $ok;
         if ($ajax) { header('Content-Type: application/json'); echo json_encode(['ir' => $ir] + $mas); exit; }
@@ -85,6 +86,7 @@ if ($x = (int) $n['a']) $falta[] = ['?p=varias', 'Sube los MP3 que faltan', $cu(
 if ($x = (int) $n['l']) $falta[] = ['?p=canciones', 'Agrega las letras que faltan', $cu($x, 'canción sin letra', 'canciones sin letra')];
 if (!cuenta_correo()) $falta[] = ['?p=fans', 'Conecta el correo para tus fans', 'El registro todavía no aparece en tu sitio'];
 if (ajuste('correo') === '') $falta[] = ['?p=perfil', 'Agrega un correo de contacto', 'También sale en el aviso de privacidad'];
+if (($re = (int) ajuste('respaldo')) < time() - 30 * DIA) $falta[] = ['#respaldo', 'Guarda una copia de seguridad', $re ? 'La última es del ' . date('d/m/Y', $re) : 'Todavía no tienes ninguna'];
 if (ajuste('bio') === '') $falta[] = ['?p=perfil', 'Cuenta tu historia', 'Todavía está vacía']; ?>
 <section class="hero"><canvas id="nube" aria-hidden="true"></canvas><canvas id="rayo" aria-hidden="true"></canvas>
 <h1 id="saludo">Hola, Pedrixx</h1>
@@ -94,7 +96,9 @@ if (ajuste('bio') === '') $falta[] = ['?p=perfil', 'Cuenta tu historia', 'Todav�
 <?php $ds = []; foreach (filas('SELECT * FROM discos ORDER BY orden,id') as $d) if ($d['canciones'] = filas('SELECT id,titulo,audio FROM canciones WHERE disco_id=? ORDER BY orden,id', [$d['id']])) $ds[] = $d;
 if ($ds): ?><h2>Tus discos</h2><p>Toca una portada para oír y editar sus canciones.</p>
 <div class="tapas"><?php foreach ($ds as $d): ?><button type="button" class="tapa" aria-expanded="false" aria-controls="t<?= $d['id'] ?>"><?= $d['portada'] ? '<img alt="" src="../' . e(imagen($d['portada'])) . '">' : '<i></i>' ?><b><?= e($d['titulo']) ?></b></button><?php endforeach ?></div>
-<?php foreach ($ds as $d): ?><section id="t<?= $d['id'] ?>" hidden><h2><?= e($d['titulo']) ?></h2><ul class="lista"><?php foreach ($d['canciones'] as $c): ?><li><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b></a><?= $c['audio'] ? '<button type="button" class="mini" data-oir="' . $c['id'] . '" aria-label="Oír ' . e($c['titulo']) . '">Oír</button>' : '<small>Sin audio</small>' ?></li><?php endforeach ?></ul></section><?php endforeach; endif ?>
+<?php foreach ($ds as $d): ?><section id="t<?= $d['id'] ?>" hidden><h2><?= e($d['titulo']) ?></h2><ul class="lista"><?php foreach ($d['canciones'] as $c): ?><li><a href="?p=cancion&amp;id=<?= $c['id'] ?>"><b><?= e($c['titulo']) ?></b></a><?= $c['audio'] ? '<button type="button" class="mini" data-oir="' . $c['id'] . '" aria-label="Oír ' . e($c['titulo']) . '">Oír</button>' : '<small>Sin audio</small>' ?></li><?php endforeach ?></ul></section><?php endforeach; endif; $peso = 0; foreach (['audio', 'img', 'historias', 'videos'] as $s) foreach (glob(datos() . "/$s/*") ?: [] as $f) $peso += filesize($f); ?>
+<h2 id="respaldo">Copia de seguridad</h2><p>Descarga tus canciones, letras, fotos, videos, mensajes y fans en un solo archivo de unos <?= max(1, (int) round($peso / 1048576)) ?> MB. Guárdalo en un lugar privado, porque incluye los correos de tus fans.<?= $re ? ' La última copia es del ' . date('d/m/Y', $re) . '.' : '' ?></p>
+<?= boton('respaldo', 0, 'Descargar copia', '', 'btn') ?>
 
 <?php elseif ($p === 'cancion'):
 $c = fila('SELECT * FROM canciones WHERE id=?', [(int) ($_GET['id'] ?? 0)]) ?? ['id' => 0, 'titulo' => '', 'disco_id' => (int) ($_GET['disco'] ?? 0), 'audio' => '', 'modo' => 'adelanto', 'portada' => '', 'visible' => 1]; ?>
